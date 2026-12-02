@@ -164,9 +164,9 @@ Personal SaveBetter items can use a null recipient / self-pair pattern (decide i
 | Layer | Choice |
 |-------|--------|
 | Frontend | Next.js (App Router) + TypeScript + Tailwind |
-| Backend | Supabase (Auth + Postgres + Realtime + RLS) |
-| Deploy | Vercel |
-| Delivery | PWA first (installable on iPhones); native later if rich push/share-sheet depth requires it |
+| Backend | Cursor Postgres (`migrations/` + `DATABASE_URL` on publish; PGlite locally) |
+| Auth | Cursor app identity for private/team publish; local demo personas (Dan/Melody) |
+| Delivery | Web app first (installable later); native later if rich push/share-sheet depth requires it |
 
 ---
 
@@ -180,4 +180,6 @@ Personal SaveBetter items can use a null recipient / self-pair pattern (decide i
 
 ## Build status vs this document
 
-Current repo landing page is a **marketing shell** only. It does **not** yet implement the share-sheet flow, queues, priorities, SaveBetter, or notifications described here. Treat this file as the MVP blueprint going forward.
+**In-app MVP implemented:** share triage flow, By App / Category / Priority home, item detail + mark done, SaveBetter mode, `/see/[id]` fallback page, demo Dan↔Melody pair.
+
+**Still later:** real OS push notifications, SMS delivery, Web Share Target / share-sheet install, watch receipts, private reactions, soft calendar nudges.

@@ -1,21 +1,25 @@
-import { HowSection } from "@/components/how-section";
-import { Hero } from "@/components/hero";
-import { IntentSection } from "@/components/intent-section";
-import { JoinSection } from "@/components/join-section";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
+import { HomeShell } from "@/components/home/home-shell";
+import { bucketByApp, listInbox } from "@/lib/data";
+import { resolveViewer } from "@/lib/session";
 
-export default function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
+  const params = await searchParams;
+  const mode = params.mode === "save" ? "save" : "share";
+  const { profile, persona } = await resolveViewer();
+  const items = await listInbox(profile.id, { mode, status: "pending" });
+  const buckets = bucketByApp(items);
+
   return (
-    <>
-      <SiteHeader />
-      <main className="flex-1">
-        <Hero />
-        <IntentSection />
-        <HowSection />
-        <JoinSection />
-      </main>
-      <SiteFooter />
-    </>
+    <HomeShell
+      viewer={profile}
+      persona={persona}
+      items={items}
+      buckets={buckets}
+      mode={mode}
+    />
   );
 }

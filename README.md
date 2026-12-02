@@ -1,8 +1,8 @@
 # ShareBetter
 
-share it like you love them
+**share it like you love them**
 
-A thoughtful way to share recommendations with the people you care about — with context, intention, and a little warmth.
+A private, triaged sharing queue for spouses/close people — plus **SaveBetter** for personal saves. Read [`PRODUCT.md`](./PRODUCT.md) for the full product source of truth.
 
 ## Getting started
 
@@ -13,21 +13,26 @@ npm run dev
 
 Open [http://localhost:3456](http://localhost:3456).
 
-## Scripts
+Locally the app seeds a **Dan ↔ Melody** demo pair. Use **Switch to Dan/Melody** in the header to exercise both sides of the queue.
 
-| Command         | Description                |
-| --------------- | -------------------------- |
-| `npm run dev`   | Start the dev server       |
-| `npm run build` | Production build           |
-| `npm run start` | Serve the production build |
-| `npm run lint`  | Run ESLint                 |
+## What’s in the MVP
+
+- Share flow: link → Save for me / contact → category → priority → send
+- Receiver home: By App (priority circles), By Category, By Priority
+- Item detail + mark watched
+- SaveBetter personal inbox (`/?mode=save`)
+- SMS-style web fallback page at `/see/[id]`
+- Demo persona switcher for local pair testing
 
 ## Stack
 
-Next.js, TypeScript, Tailwind CSS, and shadcn/ui.
+Next.js · TypeScript · Tailwind · Cursor Postgres (`migrations/` + PGlite locally)
 
-## Customize
+## Scripts
 
-- Copy lives in `src/components/`
-- Brand colors and motion: `src/app/globals.css`
-- Hero image: `public/hero.jpg`
+| Command         | Description                          |
+| --------------- | ------------------------------------ |
+| `npm run dev`   | Dev server on port 3456              |
+| `npm run build` | Production build + migrate if needed |
+| `npm run start` | Serve production build               |
+| `npm run lint`  | ESLint                               |

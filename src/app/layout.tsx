@@ -11,13 +11,14 @@ const syne = Syne({
 const figtree = Figtree({
   variable: "--font-body",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
   title: "ShareBetter — share it like you love them",
   description:
-    "ShareBetter helps you pass along recommendations with care — context, intention, and a little warmth for the people who matter.",
+    "A private, triaged sharing queue for the people you love — plus SaveBetter for yourself.",
+  icons: { icon: "/sb-logo.jpg" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -26,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${syne.variable} ${figtree.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full font-sans">{children}</body>
     </html>
   );
 }
