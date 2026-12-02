@@ -27,7 +27,10 @@ export async function sql<T = Record<string, unknown>>(
 }
 
 async function startLocal(): Promise<PGlite> {
-  const dataDir = path.join(process.cwd(), ".data", "pglite");
+  // Vercel serverless only allows writes under /tmp; elsewhere use .data/
+  const dataDir = process.env.VERCEL
+    ? path.join("/tmp", "sharebetter-pglite")
+    : path.join(process.cwd(), ".data", "pglite");
   await mkdir(dataDir, { recursive: true });
   const db = new PGlite(dataDir);
   const files = (await readdir("migrations").catch(() => []))
