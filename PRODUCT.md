@@ -31,7 +31,7 @@ ShareBetter is meant to appear in the iOS Share row. A web app cannot do that, s
 The flow itself:
 
 1. The sender picks a **contact**. Their own name is a valid target and means **save for me** (the self-library). After a contact is chosen, the other contacts disappear and that person stays at the top.
-2. A **scrolling category list** fills the space between the contact at the top and a **New category** box fixed at the bottom. The sender picks a category (or creates one). The other categories disappear.
+2. A **scrolling category list** fills the space between the contact at the top and a **New category** box fixed at the bottom. Categories are flat (one level). The sender picks a category (or creates one). The other categories disappear.
 3. Four **right-aligned priority boxes** appear:
    - Red — **Please watch immediately**
    - Orange — **High**
@@ -161,7 +161,7 @@ Build the basic version first. Speed is not the risk; putting everything in at o
 - **Real login** with phone or email
 - **Spouse pairing / invite**, so two real accounts can connect (the seeded Dan ↔ Melody demo switcher can stay for development)
 - The **send flow** above, entered by pasting a link, opening `/share?url=…`, or an **iOS Shortcut** (a web app cannot appear in the iOS Share menu)
-- The **receiving screens** above: senders list, per-sender app grid with count circles, four thumbnail rows, swipe-right category view, swipe-right all-apps category view, tap to play, press-and-hold for date and time
+- The **receiving screens** above: senders list, per-sender app grid with count circles, four thumbnail rows, swipe-right category view, swipe-right all-apps category view, tap to play, press-and-hold for date and time. Categories are flat (one level).
 - The **self-library** (tap your own name), including press-and-hold details
 - A **persistent Postgres** database, with `DATABASE_URL` set on **Dan’s own Vercel account**, so two phones share one database that does not reset on cold start
 - **Web push** where an iOS PWA allows it, with tapping the notification opening that share
@@ -182,6 +182,7 @@ These are small additions on screens that already work. Keep them specified now 
 - A **native iOS app**, so ShareBetter can appear in the real Share sheet and the push notification can match the curved-circle design faithfully
 - **Pricing**, around **$5 / month** (about $4.99 a month or $40–50 a year was also discussed; free for the first person and paid for the household was floated). Win by habit, not by a patent. There are over sixty million married couples in the U.S. alone.
 - A new umbrella **word for “reel”** that covers anything you share. Candidates floated: bit, pass, note, drop, send. **None has been chosen.**
+- **Subcategories** (e.g. Homeschooling > Math, Homesteading > Pigs > Shelters). V1 uses flat categories to keep sending fast; users can name categories specifically like 'Homeschool – Math' until then.
 
 ---
 
