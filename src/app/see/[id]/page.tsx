@@ -55,7 +55,7 @@ export default async function SeePage({
             className="rounded-full px-2.5 py-1 text-xs font-bold text-white"
             style={{ backgroundColor: PRIORITY_META[item.priority].color }}
           >
-            {PRIORITY_META[item.priority].label}
+            {PRIORITY_META[item.priority].sendLabel}
           </span>
           {item.category_name && (
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">
@@ -64,8 +64,8 @@ export default async function SeePage({
           )}
         </div>
         <p className="animate-rise-delay-1 mt-5 text-sm leading-relaxed text-foam/80">
-          That colored dot is priority. Red means please watch now. Orange is
-          high, green medium, blue whenever. Categories keep the queue sane.
+          That colored dot is priority. Red means please watch immediately.
+          Orange is high, green medium, blue low. Categories keep the queue sane.
         </p>
         <a
           href={item.url}

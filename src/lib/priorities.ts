@@ -1,37 +1,55 @@
 import type { Priority, PriorityCounts } from "@/lib/types";
 
-export const PRIORITY_ORDER: Priority[] = ["now", "high", "medium", "low"];
+export const PRIORITY_ORDER: Priority[] = [
+  "immediate",
+  "high",
+  "medium",
+  "low",
+];
 
 export const PRIORITY_META: Record<
   Priority,
-  { label: string; short: string; color: string; text: string }
+  { sendLabel: string; rowLabel: string; short: string; color: string; text: string }
 > = {
-  now: {
-    label: "Please watch now",
-    short: "Now",
-    color: "#e11d48",
+  immediate: {
+    sendLabel: "Please watch immediately",
+    rowLabel: "Watch Immediately",
+    short: "Immediate",
+    color: "#e11d2e",
     text: "#ffffff",
   },
   high: {
-    label: "High",
+    sendLabel: "High",
+    rowLabel: "High",
     short: "High",
     color: "#f97316",
     text: "#ffffff",
   },
   medium: {
-    label: "Medium",
-    short: "Med",
+    sendLabel: "Medium",
+    rowLabel: "Medium",
+    short: "Medium",
     color: "#22c55e",
     text: "#ffffff",
   },
   low: {
-    label: "Low",
+    sendLabel: "Low",
+    rowLabel: "Low",
     short: "Low",
     color: "#3b82f6",
     text: "#ffffff",
   },
 };
 
+export function isPriority(value: string | null | undefined): value is Priority {
+  return (
+    value === "immediate" ||
+    value === "high" ||
+    value === "medium" ||
+    value === "low"
+  );
+}
+
 export function emptyCounts(): PriorityCounts {
-  return { now: 0, high: 0, medium: 0, low: 0 };
+  return { immediate: 0, high: 0, medium: 0, low: 0 };
 }

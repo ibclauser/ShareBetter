@@ -26,18 +26,16 @@ export function PersonaSwitcher({
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-muted-foreground">Viewing as {name}</span>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={pending}
-        className="h-7 rounded-md px-2 text-xs"
-        onClick={() => switchTo(persona === "dan" ? "melody" : "dan")}
-      >
-        Switch to {persona === "dan" ? "Melody" : "Dan"}
-      </Button>
-    </div>
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={pending}
+      className="h-8 rounded-full px-3 text-xs"
+      onClick={() => switchTo(persona === "dan" ? "melody" : "dan")}
+      aria-label={`Viewing as ${name}. Switch to ${persona === "dan" ? "Melody" : "Dan"}`}
+    >
+      Switch to {persona === "dan" ? "Melody" : "Dan"}
+    </Button>
   );
 }
