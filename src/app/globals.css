@@ -29,7 +29,7 @@
   --color-sb-red: var(--sb-red);
   --color-ink: var(--ink);
   --color-foam: var(--foam);
-  --color-prio-now: var(--prio-now);
+  --color-prio-immediate: var(--prio-immediate);
   --color-prio-high: var(--prio-high);
   --color-prio-medium: var(--prio-medium);
   --color-prio-low: var(--prio-low);
@@ -44,7 +44,7 @@
   --sb-red: #e11d2e;
   --ink: #121417;
   --foam: #f5f6f8;
-  --prio-now: #e11d48;
+  --prio-immediate: #e11d2e;
   --prio-high: #f97316;
   --prio-medium: #22c55e;
   --prio-low: #3b82f6;
@@ -102,4 +102,20 @@
 
 .animate-rise-delay-2 {
   animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.row-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.row-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.hold-target {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }

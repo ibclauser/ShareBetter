@@ -16,14 +16,26 @@ export async function sql<T = Record<string, unknown>>(
 ): Promise<T[]> {
   if (databaseUrl !== "") {
     pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await pool.query(text, params)).rows as T[];
+    return plainRows((await pool.query(text, params)).rows) as T[];
   }
   const g = globalThis as GlobalDb;
   g.__sharebetter_pglite ??= startLocal().catch((error: unknown) => {
     g.__sharebetter_pglite = undefined;
     throw error;
   });
-  return (await (await g.__sharebetter_pglite).query<T>(text, params)).rows;
+  return plainRows((await (await g.__sharebetter_pglite).query<T>(text, params)).rows);
+}
+
+/** node-pg returns Date objects, which cannot cross into client components. */
+function plainRows<T>(rows: T[]): T[] {
+  return rows.map((row) => {
+    if (!row || typeof row !== "object") return row;
+    const copy: Record<string, unknown> = { ...(row as Record<string, unknown>) };
+    for (const [key, value] of Object.entries(copy)) {
+      if (value instanceof Date) copy[key] = value.toISOString();
+    }
+    return copy as T;
+  });
 }
 
 async function startLocal(): Promise<PGlite> {

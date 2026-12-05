@@ -1,45 +1,43 @@
-import { cookies, headers } from "next/headers";
-import { getIdentity } from "../../cursor/identity";
-import {
-  DEMO_PROFILES,
-  ensureProfile,
-  type DemoPersona,
-} from "@/lib/data";
+import { cookies } from "next/headers";
+import { profileForSessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { DEMO_PROFILES, ensureProfile, type DemoPersona } from "@/lib/data";
 import type { Profile } from "@/lib/types";
 
-const PERSONA_COOKIE = "sb_persona";
+export const PERSONA_COOKIE = "sb_persona";
 
-export async function resolveViewer(request?: Request): Promise<{
-  profile: Profile;
-  persona: DemoPersona | null;
-  simulated: boolean;
-}> {
-  const identity = request
-    ? await getIdentity(request)
-    : await getIdentity(await headers());
-
-  const cookieStore = await cookies();
-  const raw = cookieStore.get(PERSONA_COOKIE)?.value || "melody";
-  const persona = (raw in DEMO_PROFILES ? raw : "melody") as DemoPersona;
-
-  // Local / preview: demo persona cookie drives Dan vs Melody so the pair
-  // flow can be exercised without real multi-account auth.
-  if (!identity.verified || ("simulated" in identity && identity.simulated)) {
-    const demo = DEMO_PROFILES[persona];
-    const profile = await ensureProfile({
-      sub: demo.id,
-      email: demo.email,
-      name: demo.display_name,
-    });
-    return { profile, persona, simulated: true };
-  }
-
-  const profile = await ensureProfile({
-    sub: identity.sub,
-    email: identity.email,
-    name: identity.name,
-  });
-  return { profile, persona: null, simulated: false };
+export function demoEnabled() {
+  if (process.env.NODE_ENV !== "production") return true;
+  const flag = process.env.SB_DEMO?.trim().toLowerCase();
+  return flag === "1" || flag === "true" || flag === "yes";
 }
 
-export { PERSONA_COOKIE };
+export async function resolveViewer(): Promise<{
+  profile: Profile | null;
+  persona: DemoPersona | null;
+  simulated: boolean;
+  demoEnabled: boolean;
+}> {
+  const demo = demoEnabled();
+  const cookieStore = await cookies();
+  const sessionToken = cookieStore.get(SESSION_COOKIE)?.value ?? "";
+  if (sessionToken) {
+    const profile = await profileForSessionToken(sessionToken);
+    if (profile) {
+      return { profile, persona: null, simulated: false, demoEnabled: demo };
+    }
+  }
+
+  if (!demo) {
+    return { profile: null, persona: null, simulated: false, demoEnabled: false };
+  }
+
+  const raw = cookieStore.get(PERSONA_COOKIE)?.value || "melody";
+  const persona = (raw in DEMO_PROFILES ? raw : "melody") as DemoPersona;
+  const demoProfile = DEMO_PROFILES[persona];
+  const profile = await ensureProfile({
+    sub: demoProfile.id,
+    email: demoProfile.email,
+    name: demoProfile.display_name,
+  });
+  return { profile, persona, simulated: true, demoEnabled: true };
+}

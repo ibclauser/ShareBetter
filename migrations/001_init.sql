@@ -1,6 +1,7 @@
 create table if not exists profiles (
   id text primary key,
   email text not null default '',
+  phone text not null default '',
   display_name text not null,
   avatar_url text not null default '',
   created_at timestamptz not null default now()
@@ -16,7 +17,8 @@ create table if not exists pairs (
 
 create table if not exists categories (
   id uuid primary key default gen_random_uuid(),
-  pair_id uuid not null references pairs(id) on delete cascade,
+  pair_id uuid references pairs(id) on delete cascade,
+  owner_id text references profiles(id),
   name text not null,
   created_by text not null references profiles(id),
   position int not null default 0,
@@ -28,15 +30,20 @@ create table if not exists shared_items (
   pair_id uuid references pairs(id) on delete cascade,
   sender_id text not null references profiles(id),
   recipient_id text references profiles(id),
+  original_sender_id text references profiles(id),
   url text not null,
   title text not null default '',
+  thumbnail_url text not null default '',
   source_app text not null default 'link',
   category_id uuid references categories(id) on delete set null,
-  priority text not null check (priority in ('low', 'medium', 'high', 'now')),
+  priority text not null,
   status text not null default 'pending' check (status in ('pending', 'done')),
   mode text not null default 'share' check (mode in ('share', 'save')),
   created_at timestamptz not null default now(),
-  completed_at timestamptz
+  completed_at timestamptz,
+  constraint shared_items_priority_check check (
+    priority in ('immediate', 'high', 'medium', 'low')
+  )
 );
 
 create index if not exists shared_items_recipient_status_idx

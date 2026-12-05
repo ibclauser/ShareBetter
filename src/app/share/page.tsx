@@ -1,6 +1,9 @@
+import { redirect } from "next/navigation";
 import { ShareFlow } from "@/components/share/share-flow";
-import { listCategories, listContacts } from "@/lib/data";
+import { ensureStarterCategories, getPartner } from "@/lib/data";
 import { resolveViewer } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
 
 export default async function SharePage({
   searchParams,
@@ -8,18 +11,23 @@ export default async function SharePage({
   searchParams: Promise<{ url?: string }>;
 }) {
   const params = await searchParams;
-  const { profile } = await resolveViewer();
-  const [contacts, categories] = await Promise.all([
-    listContacts(profile.id),
-    listCategories(profile.id),
+  const viewer = await resolveViewer();
+  const url = params.url || "";
+  if (!viewer.profile) {
+    const next = url ? `/share?url=${encodeURIComponent(url)}` : "/share";
+    redirect(`/login?next=${encodeURIComponent(next)}`);
+  }
+  const [partner, categories] = await Promise.all([
+    getPartner(viewer.profile.id),
+    ensureStarterCategories(viewer.profile.id),
   ]);
 
   return (
     <ShareFlow
-      viewer={profile}
-      contacts={contacts}
+      viewer={viewer.profile}
+      partner={partner}
       categories={categories}
-      initialUrl={params.url || ""}
+      initialUrl={url}
     />
   );
 }
