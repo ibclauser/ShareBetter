@@ -13,13 +13,13 @@ npm run dev
 
 Open [http://localhost:3456](http://localhost:3456).
 
-In development the app signs you in as **Melody**, paired with **Dan**. Use **Switch to Dan/Melody** to see both sides. **Sign in** uses a real email code; in development that code is shown on the login screen and printed in the server console.
+In development the app signs you in as **Melody**, paired with **Dan**. Use the **Switch to Dan** control to see both sides. A real account is an email and a password. An email code is offered only when Resend is configured.
 
 Outside development the Dan/Melody switcher stays hidden unless `SB_DEMO=1`.
 
 ## What V1 does
 
-- Email sign-in (6-digit code or magic link)
+- Email and password sign-in (and an email code when Resend is configured)
 - Spouse pairing with an invite code or link
 - Send flow: contact (your own name saves it for you) → category → priority → Send Now
 - Receiver: senders list, each sender's app grid, four thumbnail rows, swipe-right category views
@@ -47,15 +47,15 @@ Sign in once in Safari on that phone. The shortcut opens Safari, and an iPhone H
 
 ## Environment variables
 
-Set these on Dan's Vercel project. Without `DATABASE_URL`, each phone gets an ephemeral local database that can reset on a cold start, so two phones will not share a queue.
+Set these on Dan's Vercel project. The Neon integration creates `POSTGRES_URL` (pooled) and `POSTGRES_URL_NON_POOLING`. The app uses those when `DATABASE_URL` is absent. With either URL set, production uses Postgres and does not fall back to PGlite. Locally, leave them unset and the app uses PGlite in `.data/`.
 
 | Variable | Required | What it does |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes, for two phones | Postgres connection string. Locally, leave it unset and the app uses PGlite in `.data/`. |
-| `DATABASE_URL_UNPOOLED` | Recommended on Vercel | Direct connection used by `npm run migrate` during the build. |
+| `DATABASE_URL` or `POSTGRES_URL` | Yes, for two phones | Pooled Postgres connection. `DATABASE_URL` wins when both are set. |
+| `DATABASE_URL_UNPOOLED` or `POSTGRES_URL_NON_POOLING` | Recommended | Direct connection for migrations. If neither is set, migrations use the pooled URL. |
 | `APP_URL` | Recommended in production | Public origin for magic links, such as `https://sharebetter.vercel.app`. |
-| `EMAIL_PROVIDER` | No | `log` (default) writes the sign-in code to the server log. `resend` sends email. |
-| `RESEND_API_KEY` | When using Resend | API key from [Resend](https://resend.com). |
+| `EMAIL_PROVIDER` | No | Set to `resend` to offer email-code sign-in. Without it, people sign in with a password. |
+| `RESEND_API_KEY` | When `EMAIL_PROVIDER=resend` | API key from [Resend](https://resend.com). |
 | `EMAIL_FROM` | When using Resend | From address Resend will accept, such as `ShareBetter <you@yourdomain.com>`. |
 | `SB_DEMO` | No | Set to `1` to show the Dan/Melody switcher in production. It is already on when `NODE_ENV` is not `production`. |
 | `VAPID_PUBLIC_KEY` | For push | Web Push public key. |
@@ -77,7 +77,7 @@ Next.js · TypeScript · Tailwind · Postgres (`DATABASE_URL`, PGlite locally)
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Dev server on port 3456 |
-| `npm run build` | Production build, then migrate when `DATABASE_URL` is set |
+| `npm run build` | Production build, then migrate when a Postgres URL is set |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
 | `npm test` | Checks the V1 migration on a fresh database and an upgrade from `now` |

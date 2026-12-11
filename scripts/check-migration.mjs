@@ -1,5 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { splitSql } from "../src/lib/apply-migrations.mjs";
+import { migrationDatabaseUrl, pooledDatabaseUrl } from "../src/lib/database-url.mjs";
 
 const oldSchema = `
 create table if not exists profiles (
@@ -45,8 +47,21 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const v1 = await readFile(new URL("../migrations/002_v1.sql", import.meta.url), "utf8");
-const fresh = await readFile(new URL("../migrations/001_init.sql", import.meta.url), "utf8");
+const migrationDir = new URL("../migrations/", import.meta.url);
+const migrationFiles = (await readdir(migrationDir))
+  .filter((file) => file.endsWith(".sql"))
+  .sort();
+const migrationSql = new Map();
+for (const file of migrationFiles) {
+  migrationSql.set(file, await readFile(new URL(file, migrationDir), "utf8"));
+}
+
+async function applyUpgrades(db) {
+  for (const file of migrationFiles) {
+    if (file === "001_init.sql") continue;
+    await db.exec(migrationSql.get(file));
+  }
+}
 
 {
   const db = new PGlite();
@@ -60,8 +75,8 @@ const fresh = await readFile(new URL("../migrations/001_init.sql", import.meta.u
     `insert into shared_items (sender_id, recipient_id, url, priority)
      values ('u1', 'u2', 'https://example.com/old', 'now')`,
   );
-  await db.exec(v1);
-  await db.exec(v1);
+  await applyUpgrades(db);
+  await applyUpgrades(db);
   const items = await db.query(
     "select priority, thumbnail_url, original_sender_id from shared_items",
   );
@@ -72,7 +87,13 @@ const fresh = await readFile(new URL("../migrations/001_init.sql", import.meta.u
     "select tablename from pg_tables where schemaname = 'public'",
   );
   const names = new Set(tables.rows.map((row) => row.tablename));
-  for (const name of ["login_codes", "sessions", "invites", "push_subscriptions"]) {
+  for (const name of [
+    "login_codes",
+    "sessions",
+    "invites",
+    "push_subscriptions",
+    "password_credentials",
+  ]) {
     assert(names.has(name), `missing table ${name}`);
   }
   const phone = await db.query(
@@ -97,10 +118,8 @@ const fresh = await readFile(new URL("../migrations/001_init.sql", import.meta.u
 
 {
   const db = new PGlite();
-  await db.exec(fresh);
-  await db.exec(v1);
-  await db.exec(fresh);
-  await db.exec(v1);
+  for (const file of migrationFiles) await db.exec(migrationSql.get(file));
+  for (const file of migrationFiles) await db.exec(migrationSql.get(file));
   await db.exec(
     `insert into profiles (id, display_name, email) values ('u1', 'A', 'a@example.com')`,
   );
@@ -120,6 +139,48 @@ const fresh = await readFile(new URL("../migrations/001_init.sql", import.meta.u
     `insert into shared_items (sender_id, url, priority, thumbnail_url, original_sender_id)
      values ('u1', 'https://example.com/new', 'low', 'https://example.com/t.jpg', 'u1')`,
   );
+  await db.exec(
+    `insert into password_credentials (profile_id, password_hash) values ('u1', 'scrypt$v1')`,
+  );
+}
+
+{
+  const db = new PGlite();
+  for (const file of migrationFiles) {
+    const statements = splitSql(migrationSql.get(file));
+    assert(statements.length > 0, `${file} produced no statements`);
+    for (const statement of statements) await db.exec(statement);
+  }
+  const tables = await db.query(
+    "select tablename from pg_tables where schemaname = 'public'",
+  );
+  const names = new Set(tables.rows.map((row) => row.tablename));
+  assert(names.has("password_credentials"), "split migrations create password accounts");
+  assert(names.has("shared_items"), "split migrations create shared items");
+}
+
+{
+  const saved = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    POSTGRES_URL: process.env.POSTGRES_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+    POSTGRES_URL_NON_POOLING: process.env.POSTGRES_URL_NON_POOLING,
+  };
+  process.env.DATABASE_URL = "";
+  process.env.POSTGRES_URL = "postgres://pooled";
+  process.env.DATABASE_URL_UNPOOLED = "";
+  process.env.POSTGRES_URL_NON_POOLING = "postgres://direct";
+  assert(pooledDatabaseUrl() === "postgres://pooled", "POSTGRES_URL is the pooled fallback");
+  assert(migrationDatabaseUrl() === "postgres://direct", "non-pooling URL is used for migrations");
+  process.env.POSTGRES_URL_NON_POOLING = "";
+  process.env.DATABASE_URL_UNPOOLED = "";
+  assert(migrationDatabaseUrl() === "postgres://pooled", "migrations fall back to the pooled URL");
+  process.env.DATABASE_URL = "postgres://explicit";
+  assert(pooledDatabaseUrl() === "postgres://explicit", "DATABASE_URL wins");
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 }
 
 console.log("migration checks passed");

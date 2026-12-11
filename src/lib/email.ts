@@ -1,3 +1,10 @@
+/** True only when a real provider will deliver the code. Otherwise password sign-in is the path. */
+export function emailCodesEnabled(): boolean {
+  const provider = (process.env.EMAIL_PROVIDER || "").trim().toLowerCase();
+  const apiKey = process.env.RESEND_API_KEY?.trim() ?? "";
+  return provider === "resend" && apiKey !== "";
+}
+
 type Delivery = {
   sent: boolean;
   logged: boolean;

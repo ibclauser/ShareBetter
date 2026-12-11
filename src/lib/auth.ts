@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { deliverLoginCode } from "@/lib/email";
+import { deliverLoginCode, emailCodesEnabled } from "@/lib/email";
 import { sql } from "@/lib/db";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import {
   createProfile,
   ensureStarterCategories,
@@ -49,6 +50,9 @@ export async function requestLogin(input: {
   origin: string;
   nextPath: string;
 }): Promise<{ devCode?: string; delivery: "email" | "log" }> {
+  if (!emailCodesEnabled()) {
+    throw new Error("Email codes are not available. Sign in with your password.");
+  }
   const email = normalizeEmail(input.email);
   if (!isEmail(email)) throw new Error("Enter a valid email address");
 
@@ -144,6 +148,80 @@ export async function destroySession(token: string): Promise<void> {
   await sql(`delete from sessions where token_hash = $1`, [hashSecret(token)]);
 }
 
+export async function signUpWithPassword(input: {
+  email: string;
+  password: string;
+  displayName: string;
+}): Promise<{ token: string; profile: Profile }> {
+  const email = normalizeEmail(input.email);
+  const name = input.displayName.trim().slice(0, 40);
+  if (!isEmail(email)) throw new Error("Enter a valid email address");
+  if (!name) throw new Error("Enter your name");
+  assertPassword(input.password);
+
+  const existing = await findProfileByEmail(email);
+  if (existing && (await passwordHashFor(existing.id))) {
+    throw new Error("That email already has an account. Sign in instead.");
+  }
+  const passwordHash = await hashPassword(input.password);
+  const profile = existing
+    ? await updateDisplayName(existing.id, name)
+    : await createProfile({ email, displayName: name });
+  if (!existing) await ensureStarterCategories(profile.id);
+  await sql(
+    `insert into password_credentials (profile_id, password_hash)
+     values ($1, $2)
+     on conflict (profile_id) do update set password_hash = excluded.password_hash`,
+    [profile.id, passwordHash],
+  );
+  return startSession(profile);
+}
+
+export async function signInWithPassword(
+  email: string,
+  password: string,
+): Promise<{ token: string; profile: Profile }> {
+  assertPassword(password);
+  const profile = await findProfileByEmail(normalizeEmail(email));
+  const stored = profile ? await passwordHashFor(profile.id) : null;
+  const matches = stored
+    ? await verifyPassword(password, stored)
+    : await verifyPassword(password, await dummyPasswordHash());
+  if (!profile || !stored || !matches) {
+    throw new Error("Email or password is wrong.");
+  }
+  return startSession(profile);
+}
+
+function assertPassword(password: string) {
+  if (password.length < 8) throw new Error("Use at least 8 characters");
+  if (password.length > 200) throw new Error("That password is too long");
+}
+
+let dummyHash: Promise<string> | null = null;
+function dummyPasswordHash() {
+  dummyHash ??= hashPassword("sharebetter-dummy-password");
+  return dummyHash;
+}
+
+async function passwordHashFor(profileId: string): Promise<string | null> {
+  const rows = await sql<{ password_hash: string }>(
+    "select password_hash from password_credentials where profile_id = $1 limit 1",
+    [profileId],
+  );
+  return rows[0]?.password_hash ?? null;
+}
+
+async function startSession(profile: Profile) {
+  const token = randomToken();
+  await sql(
+    `insert into sessions (token_hash, profile_id, expires_at)
+     values ($1, $2, now() + interval '${SESSION_DAYS} days')`,
+    [hashSecret(token), profile.id],
+  );
+  return { token, profile };
+}
+
 async function openSession(email: string, displayName: string) {
   let profile = await findProfileByEmail(email);
   const name = displayName.trim();
@@ -156,13 +234,7 @@ async function openSession(email: string, displayName: string) {
   } else if (name) {
     profile = await updateDisplayName(profile.id, name);
   }
-  const token = randomToken();
-  await sql(
-    `insert into sessions (token_hash, profile_id, expires_at)
-     values ($1, $2, now() + interval '${SESSION_DAYS} days')`,
-    [hashSecret(token), profile.id],
-  );
-  return { token, profile };
+  return startSession(profile);
 }
 
 function sameHash(stored: string, incoming: string) {
