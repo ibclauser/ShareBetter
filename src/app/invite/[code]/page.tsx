@@ -22,10 +22,10 @@ export default async function InvitePage({
   const partner = await getPartner(viewer.profile.id);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-foam px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10">
-      <div className="mb-6 flex items-center gap-3">
+    <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-md flex-col bg-foam px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-safe">
+      <div className="mb-6 flex min-w-0 items-center gap-3">
         <SbLogo size={44} />
-        <div>
+        <div className="min-w-0">
           <h1 className="font-heading text-lg font-bold text-ink">ShareBetter</h1>
           <p className="text-xs text-muted-foreground">Pair your two phones</p>
         </div>

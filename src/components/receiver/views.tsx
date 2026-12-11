@@ -38,7 +38,7 @@ export function SenderScreen({
   const backHref = app ? senderHref : "/";
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-md flex-col bg-foam">
+    <div className="mx-auto flex h-dvh w-full min-w-0 max-w-md flex-col overflow-x-clip overflow-y-hidden bg-foam">
       <header className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
         <div className="flex min-w-0 items-center gap-3">
           <SbLogo size={36} />
@@ -89,16 +89,16 @@ export function LibraryScreen({
   viewerId: string;
 }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-foam px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-8">
-      <header className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-md flex-col bg-foam px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-safe">
+      <header className="mb-4 flex min-w-0 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <SbLogo size={36} />
-          <div>
-            <h1 className="font-heading text-lg font-bold text-ink">Saved for me</h1>
-            <p className="text-xs text-muted-foreground">Hold a thumbnail for details</p>
+          <div className="min-w-0">
+            <h1 className="truncate font-heading text-lg font-bold text-ink">Saved for me</h1>
+            <p className="truncate text-xs text-muted-foreground">Hold a thumbnail for details</p>
           </div>
         </div>
-        <Link href="/" className="text-sm text-muted-foreground">
+        <Link href="/" className="shrink-0 text-sm text-muted-foreground">
           Back
         </Link>
       </header>
@@ -125,7 +125,7 @@ function SwipeDeck({
   );
   return (
     <div
-      className="min-h-0 flex-1 overflow-hidden"
+      className="min-h-0 w-full min-w-0 flex-1 overflow-hidden"
       onTouchStart={(event) => {
         const touch = event.touches[0];
         const row = (event.target as HTMLElement).closest("[data-row-scroll]") as HTMLElement | null;
@@ -154,10 +154,10 @@ function SwipeDeck({
         className="flex h-full w-[200%] transition-transform duration-300 ease-out"
         style={{ transform: panel === "main" ? "translateX(-50%)" : "translateX(0)" }}
       >
-        <div className="h-full w-1/2 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="h-full w-1/2 min-w-0 overflow-y-auto px-4 pb-safe">
           {children[0]}
         </div>
-        <div className="h-full w-1/2 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="h-full w-1/2 min-w-0 overflow-y-auto px-4 pb-safe">
           {children[1]}
         </div>
       </div>
@@ -207,7 +207,7 @@ function PriorityRows({ items, viewerId }: { items: SharedItem[]; viewerId: stri
             {row.length === 0 ? (
               <p className="text-xs text-muted-foreground">None yet</p>
             ) : (
-              <div data-row-scroll className="row-scroll flex gap-2 overflow-x-auto pb-1">
+              <div data-row-scroll className="row-scroll flex min-w-0 gap-2 overflow-x-auto pb-1">
                 {row.map((item) => (
                   <Thumbnail key={item.id} item={item} viewerId={viewerId} />
                 ))}
@@ -263,13 +263,13 @@ function CategoryLane({
 }) {
   return (
     <section>
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-heading text-base font-bold text-ink">{group.name}</h2>
-        <span className="text-xs text-muted-foreground">
+      <div className="mb-2 flex min-w-0 items-baseline justify-between gap-2">
+        <h2 className="min-w-0 truncate font-heading text-base font-bold text-ink">{group.name}</h2>
+        <span className="shrink-0 text-xs text-muted-foreground">
           {group.unwatched} unwatched
         </span>
       </div>
-      <div data-row-scroll className="row-scroll flex gap-2 overflow-x-auto pb-1">
+      <div data-row-scroll className="row-scroll flex min-w-0 gap-2 overflow-x-auto pb-1">
         {group.items.map((item) => (
           <Thumbnail
             key={item.id}

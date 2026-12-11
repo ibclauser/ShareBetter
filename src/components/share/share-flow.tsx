@@ -109,23 +109,23 @@ export function ShareFlow({
   }
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-md flex-col bg-foam">
-      <header className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto flex h-dvh w-full min-w-0 max-w-md flex-col overflow-x-clip overflow-y-hidden bg-foam">
+      <header className="flex min-w-0 items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="flex min-w-0 items-center gap-3">
           <SbLogo size={36} />
-          <div>
+          <div className="min-w-0">
             <p className="font-heading text-base font-bold text-ink">Share</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="truncate text-xs text-muted-foreground">
               {source ? source.label : "Paste a link"}
             </p>
           </div>
         </div>
-        <Link href="/" className="text-sm text-muted-foreground">
+        <Link href="/" className="shrink-0 text-sm text-muted-foreground">
           Cancel
         </Link>
       </header>
 
-      <div className="px-4 pt-4">
+      <div className="min-w-0 px-4 pt-4">
         <input
           value={url}
           onChange={(event) => setUrl(event.target.value)}
@@ -133,11 +133,13 @@ export function ShareFlow({
           inputMode="url"
           autoCapitalize="none"
           autoCorrect="off"
-          className="h-12 w-full rounded-xl border border-border bg-white px-3 text-sm outline-none"
+          className="h-12 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm outline-none"
         />
       </div>
 
-      <div className="px-4 pt-3">
+      {error && <p className="min-w-0 px-4 pt-2 text-sm text-destructive">{error}</p>}
+
+      <div className="min-w-0 px-4 pt-3">
         {contact ? (
           <button
             type="button"
@@ -146,30 +148,30 @@ export function ShareFlow({
               setCategoryId(null);
               setPriority(null);
             }}
-            className="flex w-full items-center gap-3 rounded-2xl bg-white px-3 py-2.5 text-left shadow-sm"
+            className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-white px-3 py-2.5 text-left shadow-sm"
           >
             <PersonAvatar name={contact.display_name} self={contact.self} size={44} />
-            <span className="min-w-0">
-              <span className="block font-heading font-semibold text-ink">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-heading font-semibold text-ink">
                 {contact.display_name}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="block truncate text-xs text-muted-foreground">
                 {contact.self ? "Saving for me" : "Sending to them"} · change
               </span>
             </span>
           </button>
         ) : (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             {people.map((person) => (
               <button
                 key={person.id}
                 type="button"
                 onClick={() => chooseContact(person.id)}
-                className="flex w-full items-center gap-3 rounded-2xl bg-white px-3 py-3 text-left shadow-sm active:scale-[0.99]"
+                className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-white px-3 py-3 text-left shadow-sm active:scale-[0.99]"
               >
                 <PersonAvatar name={person.display_name} self={person.self} />
-                <span>
-                  <span className="block font-heading text-base font-semibold text-ink">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-heading text-base font-semibold text-ink">
                     {person.display_name}
                   </span>
                   {person.self && (
@@ -183,7 +185,7 @@ export function ShareFlow({
       </div>
 
       {contact && !category && (
-        <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-2">
+        <div className="mt-3 min-h-0 min-w-0 flex-1 space-y-2 overflow-y-auto px-4 pb-safe-scroll">
           {categories.map((item) => (
             <button
               key={item.id}
@@ -193,9 +195,9 @@ export function ShareFlow({
                 setPriority(null);
                 setError(null);
               }}
-              className="flex h-12 w-full items-center rounded-2xl bg-white px-4 text-left font-heading font-semibold text-ink shadow-sm"
+              className="flex h-12 w-full min-w-0 items-center rounded-2xl bg-white px-4 text-left font-heading font-semibold text-ink shadow-sm"
             >
-              {item.name}
+              <span className="truncate">{item.name}</span>
             </button>
           ))}
           {categories.length === 0 && (
@@ -203,22 +205,38 @@ export function ShareFlow({
               Add the first category below.
             </p>
           )}
+          <form onSubmit={addCategory} className="min-w-0 pt-1">
+            <div className="flex min-w-0 gap-2 rounded-2xl border border-border bg-white p-2 shadow-sm">
+              <input
+                value={newCategory}
+                onChange={(event) => setNewCategory(event.target.value)}
+                placeholder="New category"
+                className="h-11 min-w-0 flex-1 rounded-xl bg-transparent px-2 text-sm outline-none"
+              />
+              <button
+                type="submit"
+                className="h-11 shrink-0 rounded-xl bg-ink px-4 font-semibold text-foam"
+              >
+                Add
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
       {contact && category && (
-        <div className="mt-3 flex-1 overflow-y-auto px-4">
+        <div className="mt-3 min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pb-safe-scroll">
           <button
             type="button"
             onClick={() => {
               setCategoryId(null);
               setPriority(null);
             }}
-            className="mb-4 inline-flex h-10 items-center rounded-full bg-ink px-4 font-heading text-sm font-semibold text-foam"
+            className="mb-4 inline-flex h-10 max-w-full items-center truncate rounded-full bg-ink px-4 font-heading text-sm font-semibold text-foam"
           >
             {category.name}
           </button>
-          <div className="w-full" style={{ containerType: "inline-size" }}>
+          <div className="w-full min-w-0 max-w-full" style={{ containerType: "inline-size" }}>
             {PRIORITY_ORDER.map((value) => {
               const chosen = priority === value;
               const hidden = priority !== null && !chosen;
@@ -270,32 +288,7 @@ export function ShareFlow({
         </div>
       )}
 
-      {contact && !category && (
-        <form
-          onSubmit={addCategory}
-          className="shrink-0 border-t border-border bg-foam px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-        >
-          <div className="flex gap-2 rounded-2xl border border-border bg-white p-2 shadow-sm">
-            <input
-              value={newCategory}
-              onChange={(event) => setNewCategory(event.target.value)}
-              placeholder="New category"
-              className="h-11 min-w-0 flex-1 rounded-xl bg-transparent px-2 text-sm outline-none"
-            />
-            <button
-              type="submit"
-              className="h-11 rounded-xl bg-ink px-4 font-semibold text-foam"
-            >
-              Add
-            </button>
-          </div>
-        </form>
-      )}
-
-      {error && (
-        <p className="px-4 py-2 text-sm text-destructive">{error}</p>
-      )}
-      {!contact && <div className="flex-1" />}
+      {!contact && <div className="min-h-0 flex-1" />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Syne } from "next/font/google";
 import { PushRegistrar } from "@/components/push-manager";
+import { ViewportInsets } from "@/components/viewport-insets";
 import "./globals.css";
 
 const syne = Syne({
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full font-sans">
         <PushRegistrar />
+        <ViewportInsets />
         {children}
       </body>
     </html>
