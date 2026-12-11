@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Figtree, Syne } from "next/font/google";
+import { PushRegistrar } from "@/components/push-manager";
 import "./globals.css";
 
 const syne = Syne({
@@ -17,8 +18,24 @@ const figtree = Figtree({
 export const metadata: Metadata = {
   title: "ShareBetter — share it like you love them",
   description:
-    "A private, triaged sharing queue for the people you love — plus SaveBetter for yourself.",
-  icons: { icon: "/sb-logo.jpg" },
+    "A private queue for the links spouses send each other, sorted by category and priority.",
+  applicationName: "ShareBetter",
+  appleWebApp: {
+    capable: true,
+    title: "ShareBetter",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/sb-logo.jpg",
+    apple: "/sb-logo.jpg",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffe14a",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -27,7 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${syne.variable} ${figtree.variable} h-full antialiased`}
     >
-      <body className="min-h-full font-sans">{children}</body>
+      <body className="min-h-full font-sans">
+        <PushRegistrar />
+        {children}
+      </body>
     </html>
   );
 }

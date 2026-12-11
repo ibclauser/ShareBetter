@@ -1,8 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { sql } from "@/lib/db";
-import { emptyCounts } from "@/lib/priorities";
+import { normalizeShareUrl } from "@/lib/embed";
+import { notifyNewShare } from "@/lib/push";
+import { isPriority } from "@/lib/priorities";
 import { detectSourceApp } from "@/lib/source-apps";
+import { guessThumbnail, lookupThumbnail } from "@/lib/thumbnails";
 import type {
-  AppBucket,
   Category,
   Priority,
   Profile,
@@ -11,6 +14,8 @@ import type {
 
 const DEMO_DAN = "demo:dan";
 const DEMO_MELODY = "demo:melody";
+const STARTERS = ["Funny", "Homeschooling", "Recipes", "Pigs", "Chickens"];
+const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export const DEMO_PROFILES = {
   dan: {
@@ -26,6 +31,17 @@ export const DEMO_PROFILES = {
 } as const;
 
 export type DemoPersona = keyof typeof DEMO_PROFILES;
+
+const ITEM_SELECT = `
+  select i.*,
+         c.name as category_name,
+         p.display_name as sender_name,
+         o.display_name as original_sender_name
+  from shared_items i
+  left join categories c on c.id = i.category_id
+  left join profiles p on p.id = i.sender_id
+  left join profiles o on o.id = i.original_sender_id
+`;
 
 let seeding: Promise<void> | null = null;
 
@@ -66,20 +82,13 @@ async function seedDemoWorld(): Promise<void> {
   );
   const pairId = pairs[0].id;
 
-  const categoryNames = [
-    "Funny",
-    "Homeschooling",
-    "Recipes",
-    "Pigs",
-    "Chickens",
-  ];
   const categoryIds: string[] = [];
-  for (const [index, name] of categoryNames.entries()) {
+  for (const [index, name] of STARTERS.entries()) {
     const rows = await sql<{ id: string }>(
-      `insert into categories (pair_id, name, created_by, position)
-       values ($1, $2, $3, $4)
+      `insert into categories (pair_id, owner_id, name, created_by, position)
+       values ($1, $2, $3, $4, $5)
        returning id`,
-      [pairId, name, DEMO_DAN, index],
+      [pairId, DEMO_DAN, name, DEMO_DAN, index],
     );
     categoryIds.push(rows[0].id);
   }
@@ -111,7 +120,7 @@ async function seedDemoWorld(): Promise<void> {
       title: "Pig pasture idea",
       source_app: "facebook",
       category: 3,
-      priority: "now",
+      priority: "immediate",
       mode: "share",
     },
     {
@@ -187,11 +196,11 @@ async function seedDemoWorld(): Promise<void> {
     {
       sender: DEMO_DAN,
       recipient: DEMO_MELODY,
-      url: "https://www.youtube.com/watch?v=demo-now",
+      url: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
       title: "Watch this tonight",
       source_app: "youtube",
       category: 0,
-      priority: "now",
+      priority: "immediate",
       mode: "share",
     },
     {
@@ -227,8 +236,8 @@ async function seedDemoWorld(): Promise<void> {
     {
       sender: DEMO_DAN,
       recipient: DEMO_DAN,
-      url: "https://www.youtube.com/watch?v=save-me",
-      title: "Save for later — tractor review",
+      url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+      title: "Save for later — big buck bunny",
       source_app: "youtube",
       category: 3,
       priority: "low",
@@ -239,14 +248,15 @@ async function seedDemoWorld(): Promise<void> {
   for (const item of seedItems) {
     await sql(
       `insert into shared_items
-        (pair_id, sender_id, recipient_id, url, title, source_app, category_id, priority, status, mode)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)`,
+        (pair_id, sender_id, recipient_id, original_sender_id, url, title, thumbnail_url, source_app, category_id, priority, status, mode)
+       values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, 'pending', $10)`,
       [
         pairId,
         item.sender,
         item.recipient,
         item.url,
         item.title,
+        guessThumbnail(item.url),
         item.source_app,
         categoryIds[item.category],
         item.priority,
@@ -269,9 +279,7 @@ export async function ensureProfile(viewer: {
   if (rows[0]) return rows[0];
 
   const display =
-    viewer.name?.trim() ||
-    viewer.email?.split("@")[0] ||
-    "Friend";
+    viewer.name?.trim() || viewer.email?.split("@")[0] || "Friend";
   const inserted = await sql<Profile>(
     `insert into profiles (id, email, display_name)
      values ($1, $2, $3)
@@ -290,6 +298,45 @@ export async function getProfile(id: string): Promise<Profile | null> {
   return rows[0] ?? null;
 }
 
+export async function findProfileByEmail(email: string): Promise<Profile | null> {
+  await ensureDemoWorld();
+  const rows = await sql<Profile>(
+    "select * from profiles where lower(email) = $1 limit 1",
+    [email.trim().toLowerCase()],
+  );
+  return rows[0] ?? null;
+}
+
+export async function createProfile(input: {
+  email: string;
+  displayName: string;
+}): Promise<Profile> {
+  await ensureDemoWorld();
+  const email = input.email.trim().toLowerCase();
+  const id = crypto.randomUUID();
+  try {
+    const inserted = await sql<Profile>(
+      `insert into profiles (id, email, display_name)
+       values ($1, $2, $3)
+       returning *`,
+      [id, email, input.displayName.trim() || email.split("@")[0] || "Friend"],
+    );
+    return inserted[0];
+  } catch {
+    const existing = await findProfileByEmail(email);
+    if (existing) return existing;
+    throw new Error("Could not create that account");
+  }
+}
+
+export async function updateDisplayName(id: string, name: string): Promise<Profile> {
+  const rows = await sql<Profile>(
+    `update profiles set display_name = $2 where id = $1 returning *`,
+    [id, name.trim().slice(0, 40)],
+  );
+  return rows[0];
+}
+
 export async function getPairForUser(userId: string) {
   await ensureDemoWorld();
   const rows = await sql<{
@@ -306,13 +353,10 @@ export async function getPairForUser(userId: string) {
   return rows[0] ?? null;
 }
 
-export async function getPartner(
-  userId: string,
-): Promise<Profile | null> {
+export async function getPartner(userId: string): Promise<Profile | null> {
   const pair = await getPairForUser(userId);
   if (!pair) return null;
-  const partnerId =
-    pair.user1_id === userId ? pair.user2_id : pair.user1_id;
+  const partnerId = pair.user1_id === userId ? pair.user2_id : pair.user1_id;
   return getProfile(partnerId);
 }
 
@@ -323,35 +367,132 @@ export async function listContacts(userId: string): Promise<Profile[]> {
 
 export async function listCategories(userId: string): Promise<Category[]> {
   const pair = await getPairForUser(userId);
-  if (!pair) return [];
   return sql<Category>(
     `select * from categories
-     where pair_id = $1
+     where ($1::uuid is not null and pair_id = $1::uuid)
+        or ($1::uuid is null and owner_id = $2)
      order by position asc, created_at asc`,
-    [pair.id],
+    [pair?.id ?? null, userId],
   );
 }
 
-export async function addCategory(
-  userId: string,
-  name: string,
-): Promise<Category> {
+export async function ensureStarterCategories(userId: string): Promise<Category[]> {
+  const current = await listCategories(userId);
+  if (current.length > 0) return current;
   const pair = await getPairForUser(userId);
-  if (!pair) throw new Error("No pair connected yet");
-  const trimmed = name.trim();
+  await insertStarters(pair?.id ?? null, userId);
+  return listCategories(userId);
+}
+
+export async function addCategory(userId: string, name: string): Promise<Category> {
+  const trimmed = name.trim().slice(0, 40);
   if (!trimmed) throw new Error("Category name required");
-  const max = await sql<{ max: number | null }>(
-    "select max(position) as max from categories where pair_id = $1",
-    [pair.id],
+  const existing = await listCategories(userId);
+  const match = existing.find(
+    (category) => category.name.toLowerCase() === trimmed.toLowerCase(),
   );
-  const position = (max[0]?.max ?? -1) + 1;
+  if (match) return match;
+
+  const pair = await getPairForUser(userId);
+  const position =
+    existing.reduce((max, category) => Math.max(max, category.position), -1) + 1;
   const rows = await sql<Category>(
-    `insert into categories (pair_id, name, created_by, position)
-     values ($1, $2, $3, $4)
+    `insert into categories (pair_id, owner_id, name, created_by, position)
+     values ($1, $2, $3, $4, $5)
      returning *`,
-    [pair.id, trimmed, userId, position],
+    [pair?.id ?? null, userId, trimmed, userId, position],
   );
   return rows[0];
+}
+
+export async function createInvite(userId: string): Promise<string> {
+  if (await getPairForUser(userId)) {
+    throw new Error("You're already paired");
+  }
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = makeInviteCode();
+    try {
+      await sql(
+        `insert into invites (code, created_by, expires_at)
+         values ($1, $2, now() + interval '7 days')`,
+        [code, userId],
+      );
+      return code;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (!/duplicate|unique/i.test(message)) throw error;
+    }
+  }
+  throw new Error("Could not create an invite. Try again.");
+}
+
+export async function getInvite(code: string) {
+  await ensureDemoWorld();
+  const cleaned = code.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  if (!cleaned) return null;
+  const rows = await sql<{
+    code: string;
+    created_by: string;
+    accepted_by: string | null;
+    expires_at: string;
+    creator_name: string;
+  }>(
+    `select i.code, i.created_by, i.accepted_by, i.expires_at,
+            p.display_name as creator_name
+     from invites i
+     join profiles p on p.id = i.created_by
+     where i.code = $1
+     limit 1`,
+    [cleaned],
+  );
+  return rows[0] ?? null;
+}
+
+export async function acceptInvite(userId: string, code: string): Promise<string> {
+  const invite = await getInvite(code);
+  if (!invite) throw new Error("That invite code wasn't found");
+  if (invite.accepted_by) throw new Error("That invite was already used");
+  if (new Date(invite.expires_at).getTime() < Date.now()) {
+    throw new Error("That invite expired. Ask for a new one.");
+  }
+  if (invite.created_by === userId) throw new Error("That's your own invite");
+  if ((await getPairForUser(userId)) || (await getPairForUser(invite.created_by))) {
+    throw new Error("One of you is already paired");
+  }
+
+  const claimed = await sql<{ code: string }>(
+    `update invites
+     set accepted_by = $2, accepted_at = now()
+     where code = $1
+       and accepted_by is null
+       and expires_at > now()
+       and created_by <> $2
+     returning code`,
+    [invite.code, userId],
+  );
+  if (!claimed[0]) throw new Error("That invite was already used");
+
+  try {
+    const pairs = await sql<{ id: string }>(
+      `insert into pairs (user1_id, user2_id) values ($1, $2) returning id`,
+      [invite.created_by, userId],
+    );
+    const pairId = pairs[0].id;
+    await attachPersonalCategories(pairId, invite.created_by, userId);
+    const present = await sql<{ id: string }>(
+      "select id from categories where pair_id = $1 limit 1",
+      [pairId],
+    );
+    if (present.length === 0) await insertStarters(pairId, userId);
+    await sql(`update invites set pair_id = $2 where code = $1`, [invite.code, pairId]);
+    return pairId;
+  } catch (error) {
+    await sql(
+      `update invites set accepted_by = null, accepted_at = null, pair_id = null where code = $1`,
+      [invite.code],
+    );
+    throw error;
+  }
 }
 
 export async function createItem(input: {
@@ -365,30 +506,113 @@ export async function createItem(input: {
   sourceApp?: string;
 }): Promise<SharedItem> {
   await ensureDemoWorld();
-  const pair = await getPairForUser(input.senderId);
-  const sourceApp = input.sourceApp || detectSourceApp(input.url);
-  const recipientId =
-    input.mode === "save" ? input.senderId : input.recipientId;
-  if (!recipientId) throw new Error("Recipient required");
+  const url = normalizeShareUrl(input.url);
+  if (!url) throw new Error("Paste a link first");
+  if (!isPriority(input.priority)) throw new Error("Pick a priority");
 
+  const mode = input.mode === "save" ? "save" : "share";
+  let recipientId = input.recipientId;
+  if (mode === "save") {
+    recipientId = input.senderId;
+  } else {
+    const partner = await getPartner(input.senderId);
+    if (!partner || partner.id !== recipientId) {
+      throw new Error("Choose yourself or the person you're paired with");
+    }
+  }
+  if (!recipientId) throw new Error("Choose who this is for");
+
+  if (input.categoryId) {
+    const categories = await listCategories(input.senderId);
+    if (!categories.some((category) => category.id === input.categoryId)) {
+      throw new Error("That category isn't on your list");
+    }
+  }
+
+  const pair = await getPairForUser(input.senderId);
+  const sourceApp = input.sourceApp || detectSourceApp(url);
+  const thumbnail = await lookupThumbnail(url);
   const rows = await sql<SharedItem>(
     `insert into shared_items
-      (pair_id, sender_id, recipient_id, url, title, source_app, category_id, priority, status, mode)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)
+      (pair_id, sender_id, recipient_id, original_sender_id, url, title, thumbnail_url,
+       source_app, category_id, priority, status, mode)
+     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, 'pending', $10)
      returning *`,
     [
       pair?.id ?? null,
       input.senderId,
       recipientId,
-      input.url,
-      input.title?.trim() || guessTitle(input.url),
+      url,
+      input.title?.trim() || guessTitle(url),
+      thumbnail,
       sourceApp,
       input.categoryId,
       input.priority,
-      input.mode,
+      mode,
     ],
   );
-  return rows[0];
+  const item = rows[0];
+
+  if (mode === "share" && recipientId !== input.senderId) {
+    const sender = await getProfile(input.senderId);
+    await notifyNewShare({
+      recipientId,
+      senderName: sender?.display_name || "Someone",
+      sourceApp,
+      priority: input.priority,
+      itemId: item.id,
+    });
+  }
+  return item;
+}
+
+export async function listQueue(userId: string): Promise<SharedItem[]> {
+  await ensureDemoWorld();
+  return sql<SharedItem>(
+    `${ITEM_SELECT}
+     where i.recipient_id = $1
+     order by i.created_at desc`,
+    [userId],
+  );
+}
+
+export async function listInbox(
+  userId: string,
+  opts: { mode?: "share" | "save" | "all"; status?: "pending" | "done" | "all" } = {},
+): Promise<SharedItem[]> {
+  const mode = opts.mode ?? "share";
+  const status = opts.status ?? "pending";
+  const items = await listQueue(userId);
+  return items.filter((item) => {
+    if (mode === "save" && item.mode !== "save") return false;
+    if (mode === "share" && item.mode !== "share") return false;
+    if (status !== "all" && item.status !== status) return false;
+    return true;
+  });
+}
+
+export async function getItem(id: string, userId: string): Promise<SharedItem | null> {
+  await ensureDemoWorld();
+  const rows = await sql<SharedItem>(
+    `${ITEM_SELECT}
+     where i.id = $1
+       and (i.recipient_id = $2 or i.sender_id = $2)
+     limit 1`,
+    [id, userId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function markItemDone(id: string, userId: string): Promise<SharedItem | null> {
+  const rows = await sql<SharedItem>(
+    `update shared_items
+     set status = 'done', completed_at = coalesce(completed_at, now())
+     where id = $1 and recipient_id = $2
+     returning *`,
+    [id, userId],
+  );
+  if (!rows[0]) return null;
+  return getItem(id, userId);
 }
 
 function guessTitle(url: string): string {
@@ -399,90 +623,51 @@ function guessTitle(url: string): string {
   }
 }
 
-export async function listInbox(
-  userId: string,
-  opts: { mode?: "share" | "save" | "all"; status?: "pending" | "done" | "all" } = {},
-): Promise<SharedItem[]> {
-  await ensureDemoWorld();
-  const mode = opts.mode ?? "share";
-  const status = opts.status ?? "pending";
-
-  const params: unknown[] = [userId];
-  let where = "recipient_id = $1";
-  if (mode === "save") {
-    where = "sender_id = $1 and mode = 'save'";
-  } else if (mode === "share") {
-    where = "recipient_id = $1 and mode = 'share'";
-  } else {
-    where = "(recipient_id = $1 or (sender_id = $1 and mode = 'save'))";
+function makeInviteCode() {
+  const bytes = randomBytes(6);
+  let code = "";
+  for (let index = 0; index < 6; index += 1) {
+    code += INVITE_ALPHABET[bytes[index] % INVITE_ALPHABET.length];
   }
-  if (status !== "all") {
-    params.push(status);
-    where += ` and status = $${params.length}`;
+  return code;
+}
+
+async function insertStarters(pairId: string | null, userId: string) {
+  for (const [index, name] of STARTERS.entries()) {
+    await sql(
+      `insert into categories (pair_id, owner_id, name, created_by, position)
+       values ($1, $2, $3, $4, $5)`,
+      [pairId, userId, name, userId, index],
+    );
   }
-
-  return sql<SharedItem>(
-    `select i.*, c.name as category_name, p.display_name as sender_name
-     from shared_items i
-     left join categories c on c.id = i.category_id
-     left join profiles p on p.id = i.sender_id
-     where ${where}
-     order by
-       case i.priority
-         when 'now' then 0
-         when 'high' then 1
-         when 'medium' then 2
-         else 3
-       end,
-       i.created_at desc`,
-    params,
-  );
 }
 
-export async function getItem(
-  id: string,
-  userId: string,
-): Promise<SharedItem | null> {
-  await ensureDemoWorld();
-  const rows = await sql<SharedItem>(
-    `select i.*, c.name as category_name, p.display_name as sender_name
-     from shared_items i
-     left join categories c on c.id = i.category_id
-     left join profiles p on p.id = i.sender_id
-     where i.id = $1
-       and (i.recipient_id = $2 or i.sender_id = $2)
-     limit 1`,
-    [id, userId],
+async function attachPersonalCategories(pairId: string, userA: string, userB: string) {
+  await sql(
+    `update categories
+     set pair_id = $1
+     where pair_id is null and owner_id in ($2, $3)`,
+    [pairId, userA, userB],
   );
-  return rows[0] ?? null;
-}
-
-export async function markItemDone(
-  id: string,
-  userId: string,
-): Promise<SharedItem | null> {
-  const rows = await sql<SharedItem>(
-    `update shared_items
-     set status = 'done', completed_at = now()
-     where id = $1
-       and (recipient_id = $2 or sender_id = $2)
-     returning *`,
-    [id, userId],
+  const cats = await sql<{ id: string; name: string; created_at: string }>(
+    `select id, name, created_at
+     from categories
+     where pair_id = $1
+     order by created_at asc`,
+    [pairId],
   );
-  return rows[0] ?? null;
-}
-
-export function bucketByApp(items: SharedItem[]): AppBucket[] {
-  const map = new Map<string, AppBucket>();
-  for (const item of items) {
-    const key = item.source_app || "link";
-    let bucket = map.get(key);
-    if (!bucket) {
-      bucket = { source_app: key, counts: emptyCounts(), total: 0 };
-      map.set(key, bucket);
+  const seen = new Map<string, string>();
+  for (const category of cats) {
+    const key = category.name.trim().toLowerCase();
+    const keep = seen.get(key);
+    if (!keep) {
+      seen.set(key, category.id);
+      continue;
     }
-    bucket.counts[item.priority] += 1;
-    bucket.total += 1;
+    await sql(`update shared_items set category_id = $1 where category_id = $2`, [
+      keep,
+      category.id,
+    ]);
+    await sql(`delete from categories where id = $1`, [category.id]);
   }
-  return [...map.values()].sort((a, b) => b.total - a.total);
 }
