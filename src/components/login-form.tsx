@@ -107,17 +107,17 @@ export function LoginForm({
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-foam px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="mb-8 flex items-center gap-3">
+    <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-md flex-col bg-foam px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-safe">
+      <div className="mb-8 flex min-w-0 items-center gap-3">
         <SbLogo size={56} />
-        <div>
+        <div className="min-w-0">
           <h1 className="font-heading text-2xl font-bold text-ink">ShareBetter</h1>
           <p className="text-sm text-muted-foreground">share it like you love them</p>
         </div>
       </div>
 
       {mode === "signin" && (
-        <form onSubmit={signIn} className="space-y-4">
+        <form onSubmit={signIn} className="min-w-0 space-y-4">
           <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
           <Field
             label="Password"
@@ -160,7 +160,7 @@ export function LoginForm({
       )}
 
       {mode === "signup" && (
-        <form onSubmit={signUp} className="space-y-4">
+        <form onSubmit={signUp} className="min-w-0 space-y-4">
           <Field label="Your name" value={displayName} onChange={setDisplayName} autoComplete="name" />
           <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
           <Field
@@ -200,7 +200,7 @@ export function LoginForm({
       )}
 
       {mode === "code" && emailCodes && !codeSent && (
-        <form onSubmit={requestCode} className="space-y-4">
+        <form onSubmit={requestCode} className="min-w-0 space-y-4">
           <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
           <Field label="Your name" value={displayName} onChange={setDisplayName} autoComplete="name" />
           {error && <p className="text-sm text-destructive">{error}</p>}
@@ -225,7 +225,7 @@ export function LoginForm({
       )}
 
       {mode === "code" && emailCodes && codeSent && (
-        <form onSubmit={verify} className="space-y-4">
+        <form onSubmit={verify} className="min-w-0 space-y-4">
           <p className="text-sm text-muted-foreground">
             Enter the code we sent to {email}, or open the link in that email.
           </p>
@@ -242,7 +242,7 @@ export function LoginForm({
               required
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-              className="h-12 w-full rounded-xl border border-border bg-white px-3 text-center font-heading text-2xl tracking-[0.4em] outline-none"
+              className="h-12 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-center font-heading text-2xl tracking-[0.4em] outline-none"
             />
           </label>
           {error && <p className="text-sm text-destructive">{error}</p>}
@@ -279,7 +279,7 @@ function Field({
   autoComplete?: string;
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       <input
         type={type}
@@ -287,7 +287,7 @@ function Field({
         autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-12 w-full rounded-xl border border-border bg-white px-3 text-base outline-none"
+        className="h-12 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-base outline-none"
       />
     </label>
   );

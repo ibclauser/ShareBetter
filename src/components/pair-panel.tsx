@@ -54,7 +54,7 @@ export function PairPanel({
       : "";
 
   return (
-    <section className="rounded-2xl bg-white p-4 shadow-sm">
+    <section className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">
       <h2 className="font-heading text-base font-bold text-ink">
         {creatorName ? `${creatorName} invited you` : "Pair with your spouse"}
       </h2>
@@ -64,7 +64,7 @@ export function PairPanel({
 
       {created ? (
         <div className="mt-4 space-y-3">
-          <p className="font-heading text-3xl font-bold tracking-[0.2em] text-ink">
+          <p className="max-w-full break-all font-heading text-3xl font-bold tracking-[0.2em] text-ink">
             {formatCode(created)}
           </p>
           <p className="break-all text-sm text-muted-foreground">{shareLink}</p>
@@ -96,7 +96,7 @@ export function PairPanel({
       )}
 
       <form
-        className="mt-4 flex gap-2"
+        className="mt-4 flex min-w-0 gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void accept(code);
@@ -107,12 +107,12 @@ export function PairPanel({
           onChange={(event) => setCode(event.target.value.toUpperCase())}
           placeholder="Enter a code"
           autoCapitalize="characters"
-          className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-foam px-3 text-sm tracking-widest outline-none"
+          className="h-11 min-w-0 max-w-full flex-1 rounded-xl border border-border bg-foam px-3 text-sm tracking-widest outline-none"
         />
         <button
           type="submit"
           disabled={pending || code.replace(/[^A-Z0-9]/g, "").length < 6}
-          className="h-11 rounded-xl bg-ink px-4 font-semibold text-foam disabled:opacity-40"
+          className="h-11 shrink-0 rounded-xl bg-ink px-4 font-semibold text-foam disabled:opacity-40"
         >
           Accept
         </button>

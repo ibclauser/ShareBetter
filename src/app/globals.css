@@ -67,6 +67,10 @@
   --input: #d5d9e0;
   --ring: #e11d2e;
   --radius: 0.75rem;
+  /* Space covered by the browser's bottom toolbar, measured at runtime. */
+  --vv-bottom: 0px;
+  /* Fallback for iOS Safari's floating toolbar before (or without) that measure. */
+  --browser-bottom: 0px;
 }
 
 @layer base {
@@ -78,7 +82,53 @@
   }
   html {
     @apply font-sans;
+    overflow-x: clip;
   }
+  /* A long value must scroll inside the field, not widen the page. */
+  input,
+  textarea,
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* iOS Safari draws a floating bottom toolbar over the layout viewport.
+   Home Screen standalone mode only needs the home-indicator inset. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: browser) and (max-width: 520px) {
+    :root {
+      --browser-bottom: 4.5rem;
+    }
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: max(
+    1.5rem,
+    calc(env(safe-area-inset-bottom, 0px) + max(var(--vv-bottom, 0px), var(--browser-bottom, 0px)))
+  );
+}
+
+@utility pb-safe-scroll {
+  padding-bottom: max(
+    6rem,
+    calc(
+      env(safe-area-inset-bottom, 0px) + max(var(--vv-bottom, 0px), var(--browser-bottom, 0px)) +
+        1.25rem
+    )
+  );
+}
+
+@utility pb-safe-bar {
+  padding-bottom: max(
+    0.75rem,
+    calc(env(safe-area-inset-bottom, 0px) + max(var(--vv-bottom, 0px), var(--browser-bottom, 0px)))
+  );
+}
+
+@utility pb-above-bar {
+  padding-bottom: calc(7rem + max(var(--vv-bottom, 0px), var(--browser-bottom, 0px)));
 }
 
 @keyframes rise {

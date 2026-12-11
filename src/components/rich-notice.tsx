@@ -16,7 +16,7 @@ export function RichNotice({
   href?: string;
   saved?: boolean;
 }) {
-  const className = "flex items-center gap-3 rounded-2xl bg-white px-3 py-3 shadow-sm";
+  const className = "flex min-w-0 items-center gap-3 rounded-2xl bg-white px-3 py-3 shadow-sm";
   const body = (
     <>
       <SbLogo size={52} />
