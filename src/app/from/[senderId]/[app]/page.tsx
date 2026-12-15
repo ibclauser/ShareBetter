@@ -16,15 +16,16 @@ export default async function SenderAppPage({
   const senderId = routeParam(raw.senderId);
   const sourceApp = routeParam(raw.app);
   const viewer = await resolveViewer();
-  if (!viewer.profile) {
+  const profile = viewer.profile;
+  if (!profile) {
     redirect(`/login?next=${encodeURIComponent(`/from/${senderId}/${sourceApp}`)}`);
   }
   const [queue, sender] = await Promise.all([
-    listQueue(viewer.profile.id),
+    listQueue(profile.id),
     getProfile(senderId),
   ]);
   const items = queue.filter(
-    (item) => isIncomingShare(item, viewer.profile.id) && item.sender_id === senderId,
+    (item) => isIncomingShare(item, profile.id) && item.sender_id === senderId,
   );
   if (!sender || items.length === 0) notFound();
 
@@ -33,7 +34,7 @@ export default async function SenderAppPage({
       senderId={senderId}
       senderName={sender.display_name}
       items={items}
-      viewerId={viewer.profile.id}
+      viewerId={profile.id}
       app={sourceApp}
     />
   );
