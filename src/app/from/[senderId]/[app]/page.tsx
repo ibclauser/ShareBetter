@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { SenderScreen } from "@/components/receiver/views";
 import { getProfile, listQueue } from "@/lib/data";
+import { isIncomingShare } from "@/lib/share-target";
 import { routeParam } from "@/lib/route-params";
 import { resolveViewer } from "@/lib/session";
 
@@ -23,7 +24,7 @@ export default async function SenderAppPage({
     getProfile(senderId),
   ]);
   const items = queue.filter(
-    (item) => item.mode === "share" && item.sender_id === senderId,
+    (item) => isIncomingShare(item, viewer.profile.id) && item.sender_id === senderId,
   );
   if (!sender || items.length === 0) notFound();
 

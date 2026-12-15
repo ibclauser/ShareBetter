@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { PersonAvatar } from "@/components/person-avatar";
 import { SbLogo } from "@/components/sb-logo";
 import { normalizeShareUrl } from "@/lib/embed";
 import { PRIORITY_META, PRIORITY_ORDER } from "@/lib/priorities";
+import { defaultRecipientId, errorFromResponse, isSaveForSelf } from "@/lib/share-target";
 import { detectSourceApp, getSourceApp } from "@/lib/source-apps";
 import type { Category, Priority, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const SAVE_FAILED = "Could not save that. Try again.";
 
 export function ShareFlow({
   viewer,
@@ -25,88 +28,100 @@ export function ShareFlow({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [url, setUrl] = useState(initialUrl);
-  const [contactId, setContactId] = useState<string | null>(null);
+  const [recipientId, setRecipientId] = useState(() =>
+    defaultRecipientId(viewer.id, partner?.id),
+  );
   const [categories, setCategories] = useState(initialCategories);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [priority, setPriority] = useState<Priority | null>(null);
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false);
 
-  const people = useMemo(
-    () => [
-      { ...viewer, self: true },
-      ...(partner ? [{ ...partner, self: false }] : []),
-    ],
-    [viewer, partner],
-  );
-  const contact = people.find((person) => person.id === contactId) ?? null;
   const category = categories.find((item) => item.id === categoryId) ?? null;
   const normalized = normalizeShareUrl(url);
   const source = normalized ? getSourceApp(detectSourceApp(normalized)) : null;
-
-  function chooseContact(id: string) {
-    if (!normalized) {
-      setError("Paste a link first");
-      return;
-    }
-    setError(null);
-    setContactId(id);
-    setCategoryId(null);
-    setPriority(null);
-  }
+  const saving = isSaveForSelf(viewer.id, recipientId);
+  const actionLabel = saving ? "Save for me" : `Send to ${partner?.display_name ?? "them"}`;
 
   async function addCategory(event: FormEvent) {
     event.preventDefault();
     if (!newCategory.trim()) return;
-    const response = await fetch("/api/categories", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: newCategory }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setError(data.error || "Could not add that category");
-      return;
-    }
-    setCategories((current) =>
-      current.some((item) => item.id === data.category.id)
-        ? current
-        : [...current, data.category],
-    );
-    setCategoryId(data.category.id);
-    setPriority(null);
-    setNewCategory("");
     setError(null);
+    try {
+      const response = await fetch("/api/categories", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: newCategory }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        category?: Category;
+      } | null;
+      if (!response.ok || !data?.category) {
+        setError(data?.error?.trim() || "Could not add that category");
+        return;
+      }
+      const created = data.category;
+      setCategories((current) =>
+        current.some((item) => item.id === created.id) ? current : [...current, created],
+      );
+      setCategoryId(created.id);
+      setPriority(null);
+      setNewCategory("");
+    } catch {
+      setError("Could not add that category. Check your connection and try again.");
+    }
   }
 
   async function send() {
-    if (!contact || !category || !priority || !normalized) {
-      setError("Choose a person, a category, and a priority");
+    if (busy.current) return;
+    if (!normalized) {
+      setError("Paste a link first");
       return;
     }
+    if (!category || !priority) {
+      setError("Choose a category and a priority");
+      return;
+    }
+    if (!saving && (!partner || recipientId !== partner.id)) {
+      setError("Choose yourself or the person you're paired with");
+      return;
+    }
+    busy.current = true;
+    setSending(true);
     setError(null);
-    const response = await fetch("/api/items", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        url: normalized,
-        recipientId: contact.id,
-        categoryId: category.id,
-        priority,
-        mode: contact.self ? "save" : "share",
-        sourceApp: detectSourceApp(normalized),
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setError(data.error || "Send failed");
-      return;
+    try {
+      const response = await fetch("/api/items", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          url: normalized,
+          recipientId: saving ? viewer.id : partner?.id,
+          categoryId: category.id,
+          priority,
+          mode: saving ? "save" : "share",
+          sourceApp: detectSourceApp(normalized),
+        }),
+      });
+      if (!response.ok) {
+        setError(await errorFromResponse(response, SAVE_FAILED));
+        return;
+      }
+      startTransition(() => {
+        router.push(saving ? "/me?saved=1" : "/?sent=1");
+        router.refresh();
+      });
+    } catch {
+      setError("Could not save that. Check your connection and try again.");
+    } finally {
+      busy.current = false;
+      setSending(false);
     }
-    startTransition(() => {
-      router.push(contact.self ? "/me" : "/");
-      router.refresh();
-    });
   }
+
+  const showTopError = Boolean(error) && (!category || !priority);
 
   return (
     <div className="mx-auto flex h-dvh w-full min-w-0 max-w-md flex-col overflow-x-clip overflow-y-hidden bg-foam">
@@ -128,7 +143,10 @@ export function ShareFlow({
       <div className="min-w-0 px-4 pt-4">
         <input
           value={url}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            setError(null);
+          }}
           placeholder="Paste a link"
           inputMode="url"
           autoCapitalize="none"
@@ -137,54 +155,29 @@ export function ShareFlow({
         />
       </div>
 
-      {error && <p className="min-w-0 px-4 pt-2 text-sm text-destructive">{error}</p>}
+      {showTopError && (
+        <p role="alert" className="min-w-0 px-4 pt-2 text-sm font-semibold text-destructive">
+          {error}
+        </p>
+      )}
 
       <div className="min-w-0 px-4 pt-3">
-        {contact ? (
-          <button
-            type="button"
-            onClick={() => {
-              setContactId(null);
-              setCategoryId(null);
-              setPriority(null);
-            }}
-            className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-white px-3 py-2.5 text-left shadow-sm"
-          >
-            <PersonAvatar name={contact.display_name} self={contact.self} size={44} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-heading font-semibold text-ink">
-                {contact.display_name}
-              </span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {contact.self ? "Saving for me" : "Sending to them"} · change
-              </span>
-            </span>
-          </button>
-        ) : (
-          <div className="min-w-0 space-y-2">
-            {people.map((person) => (
-              <button
-                key={person.id}
-                type="button"
-                onClick={() => chooseContact(person.id)}
-                className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-white px-3 py-3 text-left shadow-sm active:scale-[0.99]"
-              >
-                <PersonAvatar name={person.display_name} self={person.self} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-heading text-base font-semibold text-ink">
-                    {person.display_name}
-                  </span>
-                  {person.self && (
-                    <span className="text-xs text-muted-foreground">Save for me</span>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+        <DestinationBanner
+          saving={saving}
+          partner={partner}
+          onSaveForMe={() => {
+            setRecipientId(viewer.id);
+            setError(null);
+          }}
+          onSendToPartner={() => {
+            if (!partner) return;
+            setRecipientId(partner.id);
+            setError(null);
+          }}
+        />
       </div>
 
-      {contact && !category && (
+      {!category && (
         <div className="mt-3 min-h-0 min-w-0 flex-1 space-y-2 overflow-y-auto px-4 pb-safe-scroll">
           {categories.map((item) => (
             <button
@@ -224,13 +217,14 @@ export function ShareFlow({
         </div>
       )}
 
-      {contact && category && (
+      {category && (
         <div className="mt-3 min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pb-safe-scroll">
           <button
             type="button"
             onClick={() => {
               setCategoryId(null);
               setPriority(null);
+              setError(null);
             }}
             className="mb-4 inline-flex h-10 max-w-full items-center truncate rounded-full bg-ink px-4 font-heading text-sm font-semibold text-foam"
           >
@@ -256,10 +250,11 @@ export function ShareFlow({
                   <div className="overflow-hidden">
                     <button
                       type="button"
-                      onClick={() => setPriority(chosen ? null : value)}
-                      className={cn(
-                        "ml-auto block rounded-2xl px-4 py-3 text-left font-heading text-base font-semibold text-white shadow-sm transition-transform duration-500 ease-out",
-                      )}
+                      onClick={() => {
+                        setPriority(chosen ? null : value);
+                        setError(null);
+                      }}
+                      className="ml-auto block rounded-2xl px-4 py-3 text-left font-heading text-base font-semibold text-white shadow-sm transition-transform duration-500 ease-out"
                       style={{
                         backgroundColor: PRIORITY_META[value].color,
                         width: "78cqi",
@@ -274,21 +269,88 @@ export function ShareFlow({
             })}
           </div>
           {priority && (
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4">
+              {error && (
+                <p role="alert" className="mb-2 text-sm font-semibold text-destructive">
+                  {error}
+                </p>
+              )}
               <button
                 type="button"
-                disabled={pending}
+                disabled={sending || pending}
                 onClick={() => void send()}
-                className="animate-rise h-12 rounded-2xl bg-sb-yellow px-6 font-heading text-base font-bold text-ink disabled:opacity-50"
+                className="animate-rise flex h-12 w-full min-w-0 items-center justify-center rounded-2xl bg-sb-yellow px-4 font-heading text-base font-bold text-ink disabled:opacity-50"
               >
-                {pending ? "Sending…" : "Send Now"}
+                <span className="truncate">
+                  {sending || pending ? (saving ? "Saving…" : "Sending…") : actionLabel}
+                </span>
               </button>
             </div>
           )}
         </div>
       )}
+    </div>
+  );
+}
 
-      {!contact && <div className="min-h-0 flex-1" />}
+function DestinationBanner({
+  saving,
+  partner,
+  onSaveForMe,
+  onSendToPartner,
+}: {
+  saving: boolean;
+  partner: Profile | null;
+  onSaveForMe: () => void;
+  onSendToPartner: () => void;
+}) {
+  if (!saving && partner) {
+    return (
+      <div
+        role="status"
+        className="min-w-0 rounded-2xl border-2 border-ink bg-white px-3 py-3 shadow-sm"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <PersonAvatar name={partner.display_name} size={44} />
+          <div className="min-w-0">
+            <p className="text-xs font-bold tracking-wide text-ink uppercase">Sending to</p>
+            <p className="truncate font-heading text-lg font-bold text-ink">
+              {partner.display_name}
+            </p>
+          </div>
+        </div>
+        <p className="mt-2 text-sm font-semibold text-ink">They will see this in their queue.</p>
+        <button
+          type="button"
+          onClick={onSaveForMe}
+          className="mt-3 flex min-h-10 w-full items-center justify-center rounded-xl border border-border bg-foam px-3 py-2 text-sm font-semibold text-ink"
+        >
+          Save for me instead
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="status"
+      className="min-w-0 rounded-2xl border-2 border-ink bg-sb-yellow px-3 py-3 shadow-sm"
+    >
+      <p className="font-heading text-lg font-bold text-ink">Saving for you only</p>
+      <p className="mt-1 text-sm font-semibold text-ink">
+        {partner
+          ? `${partner.display_name} will not see this.`
+          : "This stays in your library. Pair with your spouse to send it to them."}
+      </p>
+      {partner && (
+        <button
+          type="button"
+          onClick={onSendToPartner}
+          className="mt-3 flex min-h-10 w-full min-w-0 items-center justify-center rounded-xl bg-ink px-3 py-2 text-sm font-semibold text-foam"
+        >
+          <span className="truncate">Send to {partner.display_name} instead</span>
+        </button>
+      )}
     </div>
   );
 }

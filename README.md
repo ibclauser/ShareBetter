@@ -21,7 +21,7 @@ Outside development the Dan/Melody switcher stays hidden unless `SB_DEMO=1`.
 
 - Email and password sign-in (and an email code when Resend is configured)
 - Spouse pairing with an invite code or link
-- Send flow: contact (your own name saves it for you) → category → priority → Send Now
+- Send flow: when you are paired, it opens ready to send to your partner. Saving for yourself is a separate, obvious choice. Then category, priority, and send
 - Receiver: senders list, each sender's app grid, four thumbnail rows, swipe-right category views
 - Self-library, with press-and-hold details
 - Web push when VAPID keys are set, and the curved-circle notice inside the app
