@@ -505,6 +505,7 @@ export async function createItem(input: {
   mode: "share" | "save";
   sourceApp?: string;
   note?: string;
+  thumbnailUrl?: string;
 }): Promise<SharedItem> {
   await ensureDemoWorld();
   const url = normalizeShareUrl(input.url);
@@ -532,8 +533,15 @@ export async function createItem(input: {
 
   const pair = await getPairForUser(input.senderId);
   const sourceApp = input.sourceApp || detectSourceApp(url);
-  const thumbnail = await lookupThumbnail(url);
   const note = (input.note ?? "").trim().slice(0, 280);
+  let thumbnail = input.thumbnailUrl ?? "";
+  if (input.thumbnailUrl === undefined) {
+    try {
+      thumbnail = await lookupThumbnail(url);
+    } catch {
+      thumbnail = guessThumbnail(url);
+    }
+  }
   const rows = await sql<SharedItem>(
     `insert into shared_items
       (pair_id, sender_id, recipient_id, original_sender_id, url, title, thumbnail_url,
@@ -557,16 +565,44 @@ export async function createItem(input: {
   const item = rows[0];
 
   if (mode === "share" && recipientId !== input.senderId) {
-    const sender = await getProfile(input.senderId);
-    await notifyNewShare({
-      recipientId,
-      senderName: sender?.display_name || "Someone",
-      sourceApp,
-      priority: input.priority,
-      itemId: item.id,
-    });
+    try {
+      const sender = await getProfile(input.senderId);
+      await notifyNewShare({
+        recipientId,
+        senderName: sender?.display_name || "Someone",
+        sourceApp,
+        priority: input.priority,
+        itemId: item.id,
+      });
+    } catch (error) {
+      console.error("[ShareBetter] notify failed", error);
+    }
   }
   return item;
+}
+
+export async function forwardSavedItem(itemId: string, userId: string): Promise<SharedItem> {
+  const item = await getItem(itemId, userId);
+  if (!item || item.mode !== "save" || item.recipient_id !== userId) {
+    throw new Error("That saved item wasn't found");
+  }
+  const partner = await getPartner(userId);
+  if (!partner) throw new Error("Pair with your partner before sending");
+  const categories = await listCategories(userId);
+  const categoryId = categories.some((category) => category.id === item.category_id)
+    ? item.category_id
+    : null;
+  return createItem({
+    senderId: userId,
+    recipientId: partner.id,
+    url: item.url,
+    title: item.title,
+    categoryId,
+    priority: item.priority,
+    mode: "share",
+    sourceApp: item.source_app,
+    thumbnailUrl: item.thumbnail_url,
+  });
 }
 
 export async function listQueue(userId: string): Promise<SharedItem[]> {

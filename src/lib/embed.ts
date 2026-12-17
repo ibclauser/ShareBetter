@@ -35,11 +35,27 @@ function youtubeEmbed(id: string) {
 }
 
 export function normalizeShareUrl(raw: string): string {
+  const direct = parseShareUrl(raw);
+  if (direct) return direct;
   const trimmed = raw.trim();
   if (!trimmed) return "";
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
+  try {
+    const decoded = decodeURIComponent(trimmed);
+    if (decoded === trimmed) return "";
+    return parseShareUrl(decoded);
+  } catch {
+    return "";
+  }
+}
+
+function parseShareUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const explicit = trimmed.match(/https?:\/\/[^\s<>"']+/i);
+  const candidate = (explicit ? explicit[0] : trimmed).replace(/[)\]}>,.]+$/g, "");
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(candidate)
+    ? candidate
+    : `https://${candidate}`;
   try {
     const url = new URL(withScheme);
     if (url.protocol !== "http:" && url.protocol !== "https:") return "";

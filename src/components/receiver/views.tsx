@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { AppIcon } from "@/components/app-icon";
 import { AppWithCircles } from "@/components/curved-circles";
 import { SbLogo } from "@/components/sb-logo";
+import { SendSavedButton } from "@/components/share/send-saved-button";
 import {
   bucketByApp,
   groupItemsByCategory,
@@ -84,9 +85,13 @@ export function SenderScreen({
 export function LibraryScreen({
   items,
   viewerId,
+  partnerName = null,
+  justSaved = false,
 }: {
   items: SharedItem[];
   viewerId: string;
+  partnerName?: string | null;
+  justSaved?: boolean;
 }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-md flex-col bg-foam px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-safe">
@@ -102,10 +107,27 @@ export function LibraryScreen({
           Back
         </Link>
       </header>
+      {justSaved ? (
+        <p className="mb-3 rounded-2xl bg-sb-yellow px-4 py-3 text-sm font-semibold text-ink">
+          Saved for you only.
+          {partnerName ? ` ${partnerName} will not see it unless you send it on.` : ""}
+        </p>
+      ) : partnerName && items.length > 0 ? (
+        <p className="mb-3 text-sm text-ink">
+          These stay on your phone. {partnerName} does not see them until you tap Send.
+        </p>
+      ) : null}
       {items.length === 0 ? (
-        <Empty message="Nothing saved for you yet. Share something and pick your own name." />
+        <Empty message="Nothing saved for you yet. On the Share screen, choose Save for me." />
       ) : (
-        <CategoryLanes items={items} viewerId={viewerId} showBadge library sort="priority" />
+        <CategoryLanes
+          items={items}
+          viewerId={viewerId}
+          showBadge
+          library
+          sort="priority"
+          partnerName={partnerName}
+        />
       )}
     </div>
   );
@@ -226,12 +248,14 @@ function CategoryLanes({
   showBadge = false,
   library = false,
   sort,
+  partnerName = null,
 }: {
   items: SharedItem[];
   viewerId: string;
   showBadge?: boolean;
   library?: boolean;
   sort: "newest" | "priority";
+  partnerName?: string | null;
 }) {
   const groups = groupItemsByCategory(items, sort);
   if (groups.length === 0) return <Empty message="Nothing in this view yet." />;
@@ -244,6 +268,7 @@ function CategoryLanes({
           viewerId={viewerId}
           showBadge={showBadge}
           library={library}
+          partnerName={partnerName}
         />
       ))}
     </div>
@@ -255,11 +280,13 @@ function CategoryLane({
   viewerId,
   showBadge,
   library,
+  partnerName = null,
 }: {
   group: CategoryGroup;
   viewerId: string;
   showBadge: boolean;
   library: boolean;
+  partnerName?: string | null;
 }) {
   return (
     <section>
@@ -271,13 +298,17 @@ function CategoryLane({
       </div>
       <div data-row-scroll className="row-scroll flex min-w-0 gap-2 overflow-x-auto pb-1">
         {group.items.map((item) => (
-          <Thumbnail
-            key={item.id}
-            item={item}
-            viewerId={viewerId}
-            showBadge={showBadge}
-            library={library}
-          />
+          <div key={item.id} className="shrink-0">
+            <Thumbnail
+              item={item}
+              viewerId={viewerId}
+              showBadge={showBadge}
+              library={library}
+            />
+            {library && partnerName && item.mode === "save" && item.sender_id === viewerId && (
+              <SendSavedButton itemId={item.id} partnerName={partnerName} compact />
+            )}
+          </div>
         ))}
       </div>
     </section>

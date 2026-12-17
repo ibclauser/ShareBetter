@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RichNotice } from "@/components/rich-notice";
+import { SendSavedButton } from "@/components/share/send-saved-button";
 import { embedUrl } from "@/lib/embed";
 import { PRIORITY_META } from "@/lib/priorities";
 import { getSourceApp } from "@/lib/source-apps";
@@ -12,10 +13,12 @@ export function ItemPlayer({
   item,
   viewerId,
   returnTo,
+  partnerName = null,
 }: {
   item: SharedItem;
   viewerId: string;
   returnTo: string;
+  partnerName?: string | null;
 }) {
   const router = useRouter();
   const embed = embedUrl(item.url);
@@ -75,6 +78,9 @@ export function ItemPlayer({
           saved={saved && item.sender_id === viewerId}
         />
         {item.note ? <p className="mt-2 text-sm text-ink">{item.note}</p> : null}
+        {partnerName && (
+          <SendSavedButton itemId={item.id} partnerName={partnerName} />
+        )}
       </div>
       <div className="relative min-h-0 flex-1">
         {embed && !failed ? (

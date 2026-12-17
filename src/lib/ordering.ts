@@ -1,4 +1,5 @@
 import { emptyCounts } from "@/lib/priorities";
+import { isIncomingShare } from "@/lib/share-target";
 import type { AppBucket, Priority, Profile, SenderSummary, SharedItem } from "@/lib/types";
 
 export type CategoryGroup = {
@@ -89,7 +90,7 @@ export function senderRows(
   ).length;
   const people = new Map<string, SenderSummary>();
   for (const item of queue) {
-    if (item.mode !== "share" || item.sender_id === viewer.id) continue;
+    if (!isIncomingShare(item, viewer.id)) continue;
     const current = people.get(item.sender_id) ?? {
       id: item.sender_id,
       display_name: item.sender_name || "Someone",
@@ -120,12 +121,7 @@ export function senderRows(
 
 export function newestIncoming(queue: SharedItem[], viewerId: string) {
   return (
-    queue.find(
-      (item) =>
-        item.mode === "share" &&
-        item.status === "pending" &&
-        item.sender_id !== viewerId,
-    ) ?? null
+    queue.find((item) => isIncomingShare(item, viewerId) && item.status === "pending") ?? null
   );
 }
 

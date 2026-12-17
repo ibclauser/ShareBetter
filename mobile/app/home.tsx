@@ -26,6 +26,8 @@ export default function HomeScreen() {
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [forwarding, setForwarding] = useState<string | null>(null);
+  const [forwarded, setForwarded] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -51,6 +53,20 @@ export default function HomeScreen() {
     setRefreshing(true);
     await load();
     setRefreshing(false);
+  }
+
+  async function sendToPartner(item: Item) {
+    if (!token || !partner || forwarding || forwarded === item.id) return;
+    setForwarding(item.id);
+    setError(null);
+    try {
+      await api(`/api/items/${item.id}/forward`, { method: "POST", token });
+      setForwarded(item.id);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Could not send that");
+    } finally {
+      setForwarding(null);
+    }
   }
 
   async function markWatched(item: Item) {
@@ -122,6 +138,17 @@ export default function HomeScreen() {
                 <Text numberOfLines={2} style={styles.note}>
                   {item.note}
                 </Text>
+              ) : null}
+              {lane === "save" && partner ? (
+                <Pressable onPress={() => void sendToPartner(item)}>
+                  <Text style={styles.watched}>
+                    {forwarded === item.id
+                      ? `Sent to ${partner.display_name}`
+                      : forwarding === item.id
+                        ? "Sending…"
+                        : `Send to ${partner.display_name}`}
+                  </Text>
+                </Pressable>
               ) : null}
               <Pressable onPress={() => void markWatched(item)}>
                 <Text style={styles.watched}>Mark watched</Text>

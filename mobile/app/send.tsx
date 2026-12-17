@@ -29,6 +29,9 @@ export default function SendScreen() {
   const [pending, setPending] = useState(false);
 
   const saveForMe = forMe || !partner;
+  const actionLabel = saveForMe
+    ? "Save for me"
+    : `Send to ${partner?.display_name ?? "them"}`;
 
   async function addCategory() {
     if (!token || !newCategory.trim()) return;
@@ -97,7 +100,9 @@ export default function SendScreen() {
           style={styles.input}
           value={url}
         />
-        <Text style={styles.label}>Send to</Text>
+        <Text style={styles.label}>
+          {saveForMe ? "Saving for me" : `Sending to ${partner?.display_name ?? "them"}`}
+        </Text>
         <View style={styles.row}>
           {partner ? (
             <Choice label={partner.display_name} on={!saveForMe} onPress={() => setForMe(false)} />
@@ -152,7 +157,11 @@ export default function SendScreen() {
           value={note}
         />
         <View style={{ marginTop: 16 }}>
-          <PrimaryButton label="Send" onPress={() => void send()} pending={pending} />
+          <PrimaryButton
+            label={pending ? (saveForMe ? "Saving…" : "Sending…") : actionLabel}
+            onPress={() => void send()}
+            pending={pending}
+          />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -54,6 +54,26 @@ struct ShareSheet: View {
     }
   }
 
+  private var savingForMe: Bool {
+    model.forMe || model.partnerName == nil
+  }
+
+  private var destinationLabel: String {
+    if let partnerName = model.partnerName, !model.forMe {
+      return "Sending to \(partnerName)"
+    }
+    if model.partnerName == nil {
+      return "This saves for you until you're paired."
+    }
+    return "Saving for me"
+  }
+
+  private var sendLabel: String {
+    if model.sending { return savingForMe ? "Saving…" : "Sending…" }
+    if savingForMe { return "Save for me" }
+    return "Send to \(model.partnerName ?? "them")"
+  }
+
   private var form: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text(model.linkHost)
@@ -61,14 +81,14 @@ struct ShareSheet: View {
         .foregroundStyle(.secondary)
         .lineLimit(2)
 
-      Text(model.partnerName == nil ? "This saves for you until you're paired." : "Send to")
+      Text(destinationLabel)
         .font(.caption.weight(.semibold))
         .foregroundStyle(.secondary)
       HStack {
         if let partnerName = model.partnerName {
           Choice(title: partnerName, selected: !model.forMe) { model.forMe = false }
         }
-        Choice(title: "Saved for me", selected: model.forMe || model.partnerName == nil) {
+        Choice(title: "Save for me", selected: model.forMe || model.partnerName == nil) {
           model.forMe = true
         }
       }
@@ -107,7 +127,7 @@ struct ShareSheet: View {
         .textFieldStyle(.roundedBorder)
 
       Button(action: { Task { await model.send() } }) {
-        Text(model.sending ? "Sending…" : "Send")
+        Text(sendLabel)
           .font(.headline)
           .frame(maxWidth: .infinity)
           .padding(.vertical, 12)

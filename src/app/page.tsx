@@ -12,7 +12,12 @@ import { resolveViewer } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ sent?: string }>;
+}) {
+  const params = await searchParams;
   const viewer = await resolveViewer();
   if (!viewer.profile) redirect("/login");
 
@@ -47,6 +52,13 @@ export default async function Home() {
       </header>
 
       <div className="space-y-3">
+        {params.sent === "1" && (
+          <p className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-ink shadow-sm">
+            {partner
+              ? `Sent to ${partner.display_name}. It is in their queue now.`
+              : "Sent."}
+          </p>
+        )}
         <PushPrompt />
         {fresh && (
           <RichNotice
