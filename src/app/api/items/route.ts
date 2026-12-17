@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     priority?: Priority;
     mode?: "share" | "save";
     sourceApp?: string;
+    note?: string;
   } | null;
 
   if (!body?.url?.trim() || !isPriority(body?.priority)) {
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
       priority: body.priority,
       mode,
       sourceApp: body.sourceApp,
+      note: typeof body.note === "string" ? body.note : "",
     });
     return NextResponse.json(
       { item },

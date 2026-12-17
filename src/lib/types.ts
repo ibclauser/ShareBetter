@@ -35,6 +35,7 @@ export type SharedItem = {
   priority: Priority;
   status: ItemStatus;
   mode: ItemMode;
+  note: string;
   created_at: string;
   completed_at: string | null;
   category_name?: string | null;

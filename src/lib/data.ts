@@ -504,6 +504,7 @@ export async function createItem(input: {
   priority: Priority;
   mode: "share" | "save";
   sourceApp?: string;
+  note?: string;
 }): Promise<SharedItem> {
   await ensureDemoWorld();
   const url = normalizeShareUrl(input.url);
@@ -532,11 +533,12 @@ export async function createItem(input: {
   const pair = await getPairForUser(input.senderId);
   const sourceApp = input.sourceApp || detectSourceApp(url);
   const thumbnail = await lookupThumbnail(url);
+  const note = (input.note ?? "").trim().slice(0, 280);
   const rows = await sql<SharedItem>(
     `insert into shared_items
       (pair_id, sender_id, recipient_id, original_sender_id, url, title, thumbnail_url,
-       source_app, category_id, priority, status, mode)
-     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, 'pending', $10)
+       source_app, category_id, priority, status, mode, note)
+     values ($1, $2, $3, $2, $4, $5, $6, $7, $8, $9, 'pending', $10, $11)
      returning *`,
     [
       pair?.id ?? null,
@@ -549,6 +551,7 @@ export async function createItem(input: {
       input.categoryId,
       input.priority,
       mode,
+      note,
     ],
   );
   const item = rows[0];

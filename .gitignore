@@ -42,3 +42,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# iOS app
+/mobile/node_modules
+/mobile/.expo
+/mobile/ios
+/mobile/android
+/mobile/dist
+/mobile/*.p8

@@ -74,6 +74,7 @@ export function ItemPlayer({
           priority={item.priority}
           saved={saved && item.sender_id === viewerId}
         />
+        {item.note ? <p className="mt-2 text-sm text-ink">{item.note}</p> : null}
       </div>
       <div className="relative min-h-0 flex-1">
         {embed && !failed ? (

@@ -30,6 +30,7 @@ export function ShareFlow({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [priority, setPriority] = useState<Priority | null>(null);
   const [newCategory, setNewCategory] = useState("");
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const people = useMemo(
@@ -95,6 +96,7 @@ export function ShareFlow({
         priority,
         mode: contact.self ? "save" : "share",
         sourceApp: detectSourceApp(normalized),
+        note: note.trim(),
       }),
     });
     const data = await response.json();
@@ -274,7 +276,14 @@ export function ShareFlow({
             })}
           </div>
           {priority && (
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 space-y-3">
+              <input
+                value={note}
+                onChange={(event) => setNote(event.target.value.slice(0, 280))}
+                placeholder="Add a note (optional)"
+                className="h-12 w-full min-w-0 rounded-xl border border-border bg-white px-3 text-sm outline-none"
+              />
+              <div className="flex justify-end">
               <button
                 type="button"
                 disabled={pending}
@@ -283,6 +292,7 @@ export function ShareFlow({
               >
                 {pending ? "Sending…" : "Send Now"}
               </button>
+              </div>
             </div>
           )}
         </div>
