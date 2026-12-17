@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { profileForSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { DEMO_PROFILES, ensureProfile, type DemoPersona } from "@/lib/data";
 import type { Profile } from "@/lib/types";
@@ -11,6 +11,12 @@ export function demoEnabled() {
   return flag === "1" || flag === "true" || flag === "yes";
 }
 
+export function bearerToken(header: string | null | undefined): string {
+  if (!header) return "";
+  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
+  return match?.[1] ?? "";
+}
+
 export async function resolveViewer(): Promise<{
   profile: Profile | null;
   persona: DemoPersona | null;
@@ -18,6 +24,17 @@ export async function resolveViewer(): Promise<{
   demoEnabled: boolean;
 }> {
   const demo = demoEnabled();
+  const bearer = bearerToken((await headers()).get("authorization"));
+  if (bearer) {
+    const profile = await profileForSessionToken(bearer);
+    return {
+      profile,
+      persona: null,
+      simulated: false,
+      demoEnabled: demo,
+    };
+  }
+
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(SESSION_COOKIE)?.value ?? "";
   if (sessionToken) {

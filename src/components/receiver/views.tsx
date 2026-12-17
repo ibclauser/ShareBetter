@@ -433,6 +433,7 @@ function Thumbnail({
             <p className="mt-3 font-heading text-sm font-semibold text-ink">
               {formatSentAt(item.created_at)}
             </p>
+            {item.note ? <p className="mt-2 text-sm text-ink">{item.note}</p> : null}
             {library && (
               <dl className="mt-2 space-y-1 text-sm text-ink">
                 <div>From {originLabel(item, viewerId)}</div>

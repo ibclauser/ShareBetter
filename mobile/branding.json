@@ -1,0 +1,7 @@
+{
+  "name": "ShareBetter",
+  "bundleIdentifier": "app.sharebetter.ios",
+  "appleTeamId": "",
+  "appleTeamType": "INDIVIDUAL",
+  "apiBase": "https://sharebetter.vercel.app"
+}

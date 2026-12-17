@@ -77,6 +77,7 @@ export function ItemPlayer({
           priority={item.priority}
           saved={saved && item.sender_id === viewerId}
         />
+        {item.note ? <p className="mt-2 text-sm text-ink">{item.note}</p> : null}
         {partnerName && (
           <SendSavedButton itemId={item.id} partnerName={partnerName} />
         )}

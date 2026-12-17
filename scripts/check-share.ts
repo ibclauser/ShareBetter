@@ -44,6 +44,7 @@ function item(
     thumbnail_url: "",
     source_app: "facebook",
     category_id: null,
+    note: "",
     created_at: "2026-12-15T00:00:00.000Z",
     completed_at: null,
     ...partial,

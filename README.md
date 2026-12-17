@@ -26,6 +26,10 @@ Outside development the Dan/Melody switcher stays hidden unless `SB_DEMO=1`.
 - Self-library, with press-and-hold details
 - Web push when VAPID keys are set, and the curved-circle notice inside the app
 
+## iPhone app
+
+The native app, including the iOS share sheet, lives in [`mobile/`](./mobile/README.md). That is what puts ShareBetter in the share menu of Instagram, Safari, and the other apps. The shortcut below still works until that app is on your phone.
+
 ## iOS Shortcut
 
 A website cannot appear in the iPhone Share menu. Add a Shortcut so Share still lands in ShareBetter:

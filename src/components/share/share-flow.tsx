@@ -35,6 +35,7 @@ export function ShareFlow({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [priority, setPriority] = useState<Priority | null>(null);
   const [newCategory, setNewCategory] = useState("");
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
@@ -103,6 +104,7 @@ export function ShareFlow({
           priority,
           mode: saving ? "save" : "share",
           sourceApp: detectSourceApp(normalized),
+          note: note.trim(),
         }),
       });
       if (!response.ok) {
@@ -269,9 +271,15 @@ export function ShareFlow({
             })}
           </div>
           {priority && (
-            <div className="mt-4">
+            <div className="mt-4 space-y-3">
+              <input
+                value={note}
+                onChange={(event) => setNote(event.target.value.slice(0, 280))}
+                placeholder="Add a note (optional)"
+                className="h-12 w-full min-w-0 rounded-xl border border-border bg-white px-3 text-sm outline-none"
+              />
               {error && (
-                <p role="alert" className="mb-2 text-sm font-semibold text-destructive">
+                <p role="alert" className="text-sm font-semibold text-destructive">
                   {error}
                 </p>
               )}

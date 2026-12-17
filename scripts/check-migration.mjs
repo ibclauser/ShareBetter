@@ -83,6 +83,10 @@ async function applyUpgrades(db) {
   assert(items.rows[0].priority === "immediate", "now should become immediate");
   assert(items.rows[0].thumbnail_url === "", "thumbnail default");
   assert(items.rows[0].original_sender_id === "u1", "original sender backfill");
+  const noted = await db.query(
+    "select note from shared_items where url = 'https://example.com/old'",
+  );
+  assert(noted.rows[0].note === "", "note defaults to empty on upgrade");
   const tables = await db.query(
     "select tablename from pg_tables where schemaname = 'public'",
   );
