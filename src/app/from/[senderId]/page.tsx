@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { SenderScreen } from "@/components/receiver/views";
 import { getPartner, getProfile, listQueue } from "@/lib/data";
+import { isIncomingShare } from "@/lib/share-target";
 import { routeParam } from "@/lib/route-params";
 import { resolveViewer } from "@/lib/session";
 
@@ -13,15 +14,18 @@ export default async function SenderPage({
 }) {
   const senderId = routeParam((await params).senderId);
   const viewer = await resolveViewer();
-  if (!viewer.profile) redirect(`/login?next=${encodeURIComponent(`/from/${senderId}`)}`);
-  if (senderId === viewer.profile.id) redirect("/me");
+  const profile = viewer.profile;
+  if (!profile) redirect(`/login?next=${encodeURIComponent(`/from/${senderId}`)}`);
+  if (senderId === profile.id) redirect("/me");
 
   const [queue, partner, sender] = await Promise.all([
-    listQueue(viewer.profile.id),
-    getPartner(viewer.profile.id),
+    listQueue(profile.id),
+    getPartner(profile.id),
     getProfile(senderId),
   ]);
-  const items = queue.filter((item) => item.mode === "share" && item.sender_id === senderId);
+  const items = queue.filter(
+    (item) => isIncomingShare(item, profile.id) && item.sender_id === senderId,
+  );
   if (!sender || (partner?.id !== senderId && items.length === 0)) notFound();
 
   return (
@@ -29,7 +33,7 @@ export default async function SenderPage({
       senderId={senderId}
       senderName={sender.display_name}
       items={items}
-      viewerId={viewer.profile.id}
+      viewerId={profile.id}
       app={null}
     />
   );
